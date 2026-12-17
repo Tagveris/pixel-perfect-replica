@@ -24,7 +24,7 @@
   },
   "env": {
     "preview": {
-      "name": "pixel-perfect-replica-preview",
+      "name": "tagveris-preview",
       "d1_databases": [
         {
           "binding": "DB",
