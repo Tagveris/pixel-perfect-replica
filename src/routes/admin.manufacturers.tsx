@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
@@ -27,7 +27,7 @@ function AdminManufacturers() {
   const [rows, setRows] = useState<Manufacturer[]>([]);
   const [error, setError] = useState("");
 
-  async function load() {
+  const load = useCallback(async () => {
     try {
       const result = await apiRequest<{ manufacturers: Manufacturer[] }>("/api/admin/manufacturers");
       setRows(result.manufacturers || []);
@@ -35,9 +35,9 @@ function AdminManufacturers() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load manufacturers.");
     }
-  }
+  }, []);
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); }, [load]);
 
   async function setStatus(id: string, status: "active" | "suspended") {
     try {
