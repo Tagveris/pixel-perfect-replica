@@ -54,7 +54,7 @@ Do not run this against `tagveris-db` or any database bound to a production Work
    npx wrangler d1 execute tagveris-recovery-drill --remote --command "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name;"
    ```
 
-6. Compare the table names and per-table row counts automatically against the SQL dump. The verifier refuses production and the known stale recovery DB, and only accepts a dedicated EU database whose name begins `tagveris-recovery-drill`:
+6. Compare the table names, table/index/view/trigger identities, and per-table row counts automatically against the SQL dump. The verifier refuses production and the known stale recovery DB, and only accepts a dedicated EU database whose name begins `tagveris-recovery-drill`:
 
    ```sh
    export CLOUDFLARE_ACCOUNT_ID='<account-id>'
@@ -62,10 +62,10 @@ Do not run this against `tagveris-db` or any database bound to a production Work
    python3 recovery/d1-backup-worker/scripts/verify_restore.py --sql-file ./tagveris-restore-drill.sql --database-id '<new-recovery-drill-database-id>'
    ```
 
-   The script loads the dump into an in-memory local SQLite database, compares table names and counts with the remote recovery database, and exits non-zero on any mismatch. Record the SQL dump hash, manifest bookmark, verifier JSON output, restore date, and operator in the recovery drill record. Investigate every mismatch before declaring the drill successful.
+   The script loads the dump into an in-memory local SQLite database, compares schema-object identities and table names, then checks each table's row count using a separate read-only D1 query. It exits non-zero on any mismatch. Record the SQL dump hash, manifest bookmark, verifier JSON output, restore date, and operator in the recovery drill record. Investigate every mismatch before declaring the drill successful.
 7. Keep the recovery database isolated and delete it only after the drill has been reviewed and the evidence retained. Never point production Worker bindings at it.
 
-The repository includes a verifier that automates table-name and per-table row-count comparison, but it does not automate creating the recovery database or importing the SQL dump. An operator must perform those isolated restore steps and retain the evidence. Until a drill has actually been completed and recorded, the backup system is not considered production-ready.
+The repository includes a verifier that automates schema-object, table-name, and per-table row-count comparison, but it does not automate creating the recovery database or importing the SQL dump. An operator must perform those isolated restore steps and retain the evidence. Until a drill has actually been completed and recorded, the backup system is not considered production-ready.
 
 ## Local checks
 
