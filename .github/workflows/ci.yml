@@ -33,3 +33,6 @@ jobs:
 
       - name: Production build
         run: bun run build
+
+      - name: Validate backup Worker bundle (dry run)
+        run: npx wrangler@4.175.0 deploy --dry-run --config recovery/d1-backup-worker/wrangler.jsonc
