@@ -81,6 +81,9 @@ def remote_table_counts(
     account_id: str, database_id: str, token: str, table_names: list[str]
 ) -> dict[str, int]:
     url = f"{API_BASE}/accounts/{account_id}/d1/database/{database_id}/query"
+    if not table_names:
+        return {}
+
     batch = [
         {"sql": f"SELECT COUNT(*) AS row_count FROM {quote_identifier(name)}"}
         for name in table_names
@@ -127,9 +130,10 @@ def main() -> int:
 
     local_counts = local_table_counts(args.sql_file)
     remote_names = remote_table_names(account_id, args.database_id, token)
-    all_table_names = sorted(set(local_counts) | set(remote_names))
+    # Query only tables that exist in the restored database. Querying the
+    # union would fail before the report could identify missing/extra tables.
     remote_counts = remote_table_counts(
-        account_id, args.database_id, token, all_table_names
+        account_id, args.database_id, token, sorted(remote_names)
     )
 
     missing = sorted(set(local_counts) - set(remote_counts))
