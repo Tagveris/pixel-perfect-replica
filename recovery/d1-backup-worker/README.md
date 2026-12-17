@@ -35,9 +35,10 @@ Do not run this against `tagveris-db` or any database bound to a production Work
    npx wrangler r2 object get tagveris-recovery-archive/<SQL_OBJECT_KEY> --remote --jurisdiction eu --file=./tagveris-restore-drill.sql
    ```
 
-3. Inspect the matching manifest and confirm the database ID, timestamp, byte size, and SHA-256. Verify the local file hash matches the manifest before importing:
+3. Download the matching manifest and confirm the database ID, timestamp, byte size, and SHA-256. Verify the local file hash matches the manifest before importing:
 
    ```sh
+   npx wrangler r2 object get tagveris-recovery-archive/<SQL_OBJECT_KEY>.manifest.json --remote --jurisdiction eu --file=./tagveris-restore-drill.manifest.json
    sha256sum ./tagveris-restore-drill.sql
    ```
 
@@ -53,7 +54,15 @@ Do not run this against `tagveris-db` or any database bound to a production Work
    npx wrangler d1 execute tagveris-recovery-drill --remote --command "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name;"
    ```
 
-6. For every application table, compare the restored `COUNT(*)` with the count obtained by loading the same SQL dump into a temporary local SQLite database. Record the SQL dump hash, manifest bookmark, table list, per-table counts, restore date, and operator in the recovery drill record. Investigate every mismatch before declaring the drill successful.
+6. Compare the table names and per-table row counts automatically against the SQL dump. The verifier refuses production and the known stale recovery DB, and only accepts a dedicated EU database whose name begins `tagveris-recovery-drill`:
+
+   ```sh
+   export CLOUDFLARE_ACCOUNT_ID='<account-id>'
+   export CLOUDFLARE_API_TOKEN='<read/write-scoped D1 token>'
+   python3 recovery/d1-backup-worker/scripts/verify_restore.py --sql-file ./tagveris-restore-drill.sql --database-id '<new-recovery-drill-database-id>'
+   ```
+
+   The script loads the dump into an in-memory local SQLite database, compares table names and counts with the remote recovery database, and exits non-zero on any mismatch. Record the SQL dump hash, manifest bookmark, verifier JSON output, restore date, and operator in the recovery drill record. Investigate every mismatch before declaring the drill successful.
 7. Keep the recovery database isolated and delete it only after the drill has been reviewed and the evidence retained. Never point production Worker bindings at it.
 
 The repository does not yet automate the isolated restore or compare table counts. Until a drill has actually been completed and recorded, the backup system is not considered production-ready.
