@@ -146,16 +146,17 @@ async function verifyAdminToken(env, token) {
   return timingSafeEqual(expected, parts[2]);
 }
 async function verifyAdminPassword(env, password) {
-  const hash = String(env.ADMIN_PW_HASH || "").trim();
-  const salt = String(env.ADMIN_PW_SALT || "").trim();
-  if (!hash || !password) return false;
-  if (/^\$2[aby]\$/.test(hash)) return false;
-  const candidates = [];
-  for (const it of [PBKDF2_ITERATIONS, 100000, 600000, 310000, 10000, 1000]) { try { candidates.push(await pbkdf2(password, salt, it)); } catch {} }
-  try { candidates.push(await sha256Hex(password + salt)); candidates.push(await sha256Hex(salt + password)); candidates.push(await sha256Hex(password)); } catch {}
-  candidates.push(password);
-  const target = hash.toLowerCase();
-  return candidates.some((c) => timingSafeEqual(String(c).toLowerCase(), target));
+  const hash = String(env.ADMIN_PW_HASH || "").trim().toLowerCase();
+  const salt = String(env.ADMIN_PW_SALT || "").trim().toLowerCase();
+  // Only accept a 256-bit PBKDF2-SHA256 verifier with a random 256-bit hex salt.
+  // Legacy SHA-256, low-iteration and plaintext fallbacks are intentionally rejected.
+  if (!password || !/^[a-f0-9]{64}$/.test(hash) || !/^[a-f0-9]{64}$/.test(salt)) return false;
+  try {
+    const actual = await pbkdf2(password, salt, 600000);
+    return timingSafeEqual(actual, hash);
+  } catch {
+    return false;
+  }
 }
 async function currentSession(db, request, env) {
   const token = parseCookies(request)[SESSION_COOKIE];
