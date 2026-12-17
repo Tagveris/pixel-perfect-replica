@@ -83,12 +83,12 @@ export function AppShell({ area, account, nav, notice, children }: AppShellProps
           <span className="font-display text-sm font-semibold">{area}</span>
         </div>
 
-        <div className="border-b border-dashed border-warning/50 bg-warning-soft px-4 py-2 text-center text-xs text-foreground md:px-8">
-          <span className="mr-2 rounded bg-warning px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-primary-foreground">
-            Demo data
-          </span>
-          {notice}
-        </div>
+        {notice ? (
+          <div className="border-b border-dashed border-warning/50 bg-warning-soft px-4 py-2 text-center text-xs text-foreground md:px-8">
+            <span className="mr-2 rounded bg-warning px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-primary-foreground">Notice</span>
+            {notice}
+          </div>
+        ) : null}
 
         <main className="flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
       </div>
