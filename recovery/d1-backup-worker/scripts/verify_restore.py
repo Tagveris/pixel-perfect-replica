@@ -60,6 +60,23 @@ def local_table_counts(sql_file: Path) -> dict[str, int]:
         }
 
 
+def remote_table_names(account_id: str, database_id: str, token: str) -> list[str]:
+    url = f"{API_BASE}/accounts/{account_id}/d1/database/{database_id}/query"
+    result = api_request(
+        url,
+        token,
+        method="POST",
+        body={
+            "sql": "SELECT name FROM sqlite_schema "
+            "WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != '_cf_KV' "
+            "ORDER BY name"
+        },
+    )
+    if not isinstance(result, list) or not result or not result[0].get("success"):
+        raise RuntimeError("Could not read the restored D1 table list")
+    return [row["name"] for row in result[0].get("results", [])]
+
+
 def remote_table_counts(
     account_id: str, database_id: str, token: str, table_names: list[str]
 ) -> dict[str, int]:
@@ -109,8 +126,10 @@ def main() -> int:
         )
 
     local_counts = local_table_counts(args.sql_file)
+    remote_names = remote_table_names(account_id, args.database_id, token)
+    all_table_names = sorted(set(local_counts) | set(remote_names))
     remote_counts = remote_table_counts(
-        account_id, args.database_id, token, sorted(local_counts)
+        account_id, args.database_id, token, all_table_names
     )
 
     missing = sorted(set(local_counts) - set(remote_counts))
