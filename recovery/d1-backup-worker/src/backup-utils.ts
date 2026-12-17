@@ -22,9 +22,11 @@ export interface D1ExportPollResult {
 export async function readBoundedStream(
   body: ReadableStream<Uint8Array>,
   maxBytes: number,
-): Promise<ArrayBuffer> {
+): Promise<Uint8Array> {
   const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
+  // Allocate one bounded buffer to avoid holding both a chunk list and a
+  // second full-size copy at the Worker memory limit.
+  const bytes = new Uint8Array(maxBytes);
   let totalBytes = 0;
 
   try {
@@ -36,7 +38,7 @@ export async function readBoundedStream(
         await reader.cancel();
         throw new Error(`D1 export exceeds the configured ${maxBytes}-byte safety limit`);
       }
-      chunks.push(value);
+      bytes.set(value, totalBytes - value.byteLength);
     }
   } catch (error) {
     try {
@@ -47,13 +49,7 @@ export async function readBoundedStream(
     throw error;
   }
 
-  const bytes = new Uint8Array(totalBytes);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes.buffer;
+  return bytes.subarray(0, totalBytes);
 }
 
 export function readCloudflareResult<T>(
@@ -107,8 +103,8 @@ export function makeBackupKey(
   return `d1/${databaseId}/${safeTimestamp}-${safeFilename}`;
 }
 
-export function toHex(bytes: ArrayBuffer): string {
-  return Array.from(new Uint8Array(bytes), (byte) =>
+export function toHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
 }
