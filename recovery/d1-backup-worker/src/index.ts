@@ -204,7 +204,7 @@ export class D1BackupWorkflow extends WorkflowEntrypoint<Env> {
         const result = await step.do(`poll-d1-export-${attempt}`, async () =>
           d1ExportRequest<D1ExportPollResult>(
             this.env,
-            { current_bookmark: bookmark },
+            { output_format: "polling", current_bookmark: bookmark },
             "export status",
           ),
         );
