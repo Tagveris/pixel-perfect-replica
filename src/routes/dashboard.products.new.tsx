@@ -38,11 +38,14 @@ function NewProductPage() {
         sku: form.get("sku"),
         category: form.get("category"),
         batch_number: form.get("batch"),
+        manufactured_on: form.get("manufactured_on"),
         description: form.get("description"),
       });
       try {
         await apiPost(`/api/products/${response.product.id}/dpp`, {
           origin_country: form.get("origin"),
+          composition: form.get("composition"),
+          manufactured_on: form.get("manufactured_on"),
           batch_number: form.get("batch"),
         });
         await apiPost("/api/tags", { product_id: response.product.id, tag_type: tagType });
@@ -92,8 +95,16 @@ function NewProductPage() {
                 <Input id="origin" name="origin" placeholder="Portugal" />
               </div>
               <div className="space-y-2">
+                <Label htmlFor="manufactured_on">Manufactured on</Label>
+                <Input id="manufactured_on" name="manufactured_on" type="date" />
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="batch">Batch / lot</Label>
                 <Input id="batch" name="batch" placeholder="HC-2026-11-A" className="font-mono" />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="composition">Composition / materials</Label>
+                <Textarea id="composition" name="composition" rows={2} placeholder="e.g. 100% full-grain leather" />
               </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="description">Description</Label>
