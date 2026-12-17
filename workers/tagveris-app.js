@@ -373,6 +373,8 @@ async function dashboardPage(request, env) {
   if (!sess || !sess.authenticated) return Response.redirect(BASE_URL + "/login", 302);
   const pr = (await call("/api/products")) || {};
   const tg = (await call("/api/tags")) || {};
+  const st = (await call("/api/stats")) || {};
+  const verifications = st.stats ? st.stats.verifications : 0;
   const products = pr.products || [];
   const tags = tg.tags || [];
   const active = products.filter(function (p) { return p.status === "active"; }).length;
@@ -424,11 +426,11 @@ async function dashboardPage(request, env) {
 
   const body = "<div class=\"wrap\">" +
     "<h1>Dashboard</h1><div class=\"msg err\" id=\"err\" style=\"display:none;margin:12px 0\"></div><p class=\"sub\" id=\"who\">" + esc(who) + "</p>" +
-    (pending ? "<div class=\"msg\" style=\"display:block;margin:14px 0\">Account awaiting approval — in DEMO you can still activate products.</div>" : "") +
+    (pending ? "<div class=\"msg\" style=\"display:block;margin:14px 0\">Account awaiting approval. Product activation is disabled until an administrator approves the company.</div>" : "") +
     "<div class=\"stats\"><div class=\"stat\"><div class=\"n\">" + products.length + "</div><div class=\"l\">PRODUCTS</div></div>" +
     "<div class=\"stat\"><div class=\"n\">" + active + "</div><div class=\"l\">ACTIVE</div></div>" +
     "<div class=\"stat\"><div class=\"n\">" + tags.length + "</div><div class=\"l\">TAGS</div></div>" +
-    "<div class=\"stat\"><div class=\"n\">0</div><div class=\"l\">VERIFICATIONS</div></div></div>" +
+    "<div class=\"stat\"><div class=\"n\">" + verifications + "</div><div class=\"l\">VERIFICATIONS</div></div></div>" +
     "<div class=\"card\"><h2>Products</h2><table><thead><tr><th>Name</th><th>Code</th><th>Status</th><th>Actions</th></tr></thead><tbody>" + rows + "</tbody></table></div>" +
     "<div class=\"card\" style=\"margin-top:22px\"><h2>New product</h2><form id=\"pf\">" +
     "<div class=\"field\"><label>Name</label><input name=\"name\" required></div>" +
