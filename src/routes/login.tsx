@@ -6,7 +6,7 @@ import { AuthShell } from "@/components/site/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { apiPost, apiRequest } from "@/lib/api";
+import { apiPost } from "@/lib/api";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
