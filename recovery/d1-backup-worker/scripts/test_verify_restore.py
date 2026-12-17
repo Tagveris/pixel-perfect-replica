@@ -3,7 +3,7 @@
 import unittest
 from unittest.mock import patch
 
-from verify_restore import compare_table_counts, quote_identifier, remote_table_counts
+from verify_restore import (\n    compare_schema_objects, compare_table_counts, quote_identifier, remote_table_counts,\n)
 
 
 class CompareTableCountsTests(unittest.TestCase):
@@ -46,6 +46,25 @@ class CompareTableCountsTests(unittest.TestCase):
             self.assertEqual(call.kwargs["method"], "POST")
             self.assertIn("sql", call.kwargs["body"])
             self.assertNotIn("batch", call.kwargs["body"])
+
+    def test_missing_and_unexpected_schema_objects_are_reported(self):
+        result = compare_schema_objects(
+            [("table", "users", "users"), ("index", "idx_users_email", "users")],
+            [("table", "users", "users"), ("view", "active_users", "active_users")],
+        )
+        self.assertEqual(result["missing_schema_objects"], [["index", "idx_users_email", "users"]])
+        self.assertEqual(result["unexpected_schema_objects"], [["view", "active_users", "active_users"]])
+
+    def test_schema_mismatch_prevents_restore_verification(self):
+        result = compare_table_counts(
+            {"users": 3},
+            {"users": 3},
+            {
+                "missing_schema_objects": [["index", "idx_users_email", "users"]],
+                "unexpected_schema_objects": [],
+            },
+        )
+        self.assertFalse(result["verified"])
 
     def test_identifier_quotes_are_escaped(self):
         self.assertEqual(quote_identifier('odd"name'), '"odd""name"')
