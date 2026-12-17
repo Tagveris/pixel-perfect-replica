@@ -26,12 +26,15 @@ describe("D1 backup helpers", () => {
     expect(() => getExportBookmark({})).toThrow("at_bookmark");
   });
 
-  it("accepts only HTTPS export download URLs and waits until ready", () => {
-    expect(getReadyExport({ filename: "dump.sql" })).toBeNull();
+  it("parses the nested signed URL only after export completion", () => {
+    expect(getReadyExport({ status: "active" })).toBeNull();
     expect(
       getReadyExport({
-        filename: "dump.sql",
-        signed_url: "https://example.com/signed-dump",
+        status: "complete",
+        result: {
+          filename: "dump.sql",
+          signed_url: "https://example.com/signed-dump",
+        },
       }),
     ).toEqual({
       filename: "dump.sql",
@@ -39,10 +42,16 @@ describe("D1 backup helpers", () => {
     });
     expect(() =>
       getReadyExport({
-        filename: "dump.sql",
-        signed_url: "http://example.com/dump",
+        status: "complete",
+        result: { filename: "dump.sql", signed_url: "http://example.com/dump" },
       }),
     ).toThrow("HTTPS");
+    expect(() =>
+      getReadyExport({ status: "error", error: "database export failed" }),
+    ).toThrow("database export failed");
+    expect(() =>
+      getReadyExport({ status: "complete", result: { filename: "dump.sql" } }),
+    ).toThrow("signed_url");
   });
 
   it("creates timestamped, database-scoped object keys", () => {
