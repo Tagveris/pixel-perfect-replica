@@ -1,8 +1,9 @@
 """Unit tests for the D1 restore verifier's deterministic comparison logic."""
 
 import unittest
+from unittest.mock import patch
 
-from verify_restore import compare_table_counts, quote_identifier
+from verify_restore import compare_table_counts, quote_identifier, remote_table_counts
 
 
 class CompareTableCountsTests(unittest.TestCase):
@@ -31,6 +32,20 @@ class CompareTableCountsTests(unittest.TestCase):
     def test_empty_dump_and_restore_match(self):
         result = compare_table_counts({}, {})
         self.assertTrue(result["verified"])
+
+    @patch("verify_restore.api_request")
+    def test_remote_counts_use_one_supported_query_per_table(self, api_request):
+        api_request.side_effect = [
+            [{"success": True, "results": [{"row_count": 2}]}],
+            [{"success": True, "results": [{"row_count": 5}]}],
+        ]
+        counts = remote_table_counts("account", "database", "token", ["users", "products"])
+        self.assertEqual(counts, {"products": 2, "users": 5})
+        self.assertEqual(api_request.call_count, 2)
+        for call in api_request.call_args_list:
+            self.assertEqual(call.kwargs["method"], "POST")
+            self.assertIn("sql", call.kwargs["body"])
+            self.assertNotIn("batch", call.kwargs["body"])
 
     def test_identifier_quotes_are_escaped(self):
         self.assertEqual(quote_identifier('odd"name'), '"odd""name"')
