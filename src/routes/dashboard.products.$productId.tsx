@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ExternalLink, Plus, Ban } from "lucide-react";
 import { toast } from "sonner";
 
@@ -36,7 +36,6 @@ type Detail = { product: Product; dpp: Dpp | null; tags: Tag[]; dpp_completeness
 
 export function ProductDetailPage() {
   const { productId } = Route.useParams();
-  const navigate = useNavigate();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
