@@ -1,0 +1,75 @@
+export const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
+
+export interface CloudflareApiResponse<T> {
+  success: boolean;
+  errors?: Array<{ code?: number; message?: string }>;
+  result?: T;
+}
+
+export interface D1ExportStartResult {
+  at_bookmark?: string;
+}
+
+export interface D1ExportPollResult {
+  signed_url?: string;
+  filename?: string;
+}
+
+export function readCloudflareResult<T>(
+  payload: CloudflareApiResponse<T>,
+  operation: string,
+): T {
+  if (!payload?.success || payload.result == null) {
+    const detail = payload?.errors?.map((error) => error.message).filter(Boolean).join("; ");
+    throw new Error(`D1 ${operation} failed${detail ? `: ${detail}` : ""}`);
+  }
+  return payload.result;
+}
+
+export function getExportBookmark(result: D1ExportStartResult): string {
+  if (typeof result?.at_bookmark !== "string" || result.at_bookmark.length === 0) {
+    throw new Error("D1 export response did not contain at_bookmark");
+  }
+  return result.at_bookmark;
+}
+
+export function getReadyExport(result: D1ExportPollResult): {
+  signedUrl: string;
+  filename: string;
+} | null {
+  if (!result?.signed_url || !result?.filename) return null;
+
+  const url = new URL(result.signed_url);
+  if (url.protocol !== "https:") {
+    throw new Error("D1 export signed URL must use HTTPS");
+  }
+
+  return {
+    signedUrl: result.signed_url,
+    filename: result.filename,
+  };
+}
+
+export function makeBackupKey(
+  databaseId: string,
+  filename: string,
+  timestamp: string,
+): string {
+  const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const safeTimestamp = timestamp.replace(/[^0-9TZ-]/g, "-");
+  return `d1/${databaseId}/${safeTimestamp}-${safeFilename}`;
+}
+
+export function toHex(bytes: ArrayBuffer): string {
+  return Array.from(new Uint8Array(bytes), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+export function parseRetentionDays(value: string | undefined): number {
+  const parsed = Number(value ?? "90");
+  if (!Number.isInteger(parsed) || parsed < 30 || parsed > 365) {
+    throw new Error("RETENTION_DAYS must be an integer between 30 and 365");
+  }
+  return parsed;
+}
