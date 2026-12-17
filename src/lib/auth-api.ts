@@ -19,7 +19,7 @@ function apiBaseUrl(): string {
   if (!configured) {
     throw new Error("Authentication is not configured for this environment.");
   }
-  return configured.replace(/\\/+$/, "");
+  return configured.replace(/\/+$/, "");
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
