@@ -16,12 +16,12 @@ import {
   Camera,
 } from "lucide-react";
 
-import { DemoNotice } from "@/components/site/PageHero";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DEMO_IDS, lookupDemoProduct, type VerificationResult, type VerifiedProduct } from "@/lib/verify";
+import { normalizeProductId, PRODUCT_ID_PATTERN, type VerificationResult, type VerifiedProduct } from "@/lib/verify";
+import { apiRequest } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/verify")({
@@ -57,13 +57,65 @@ function VerifyPage() {
       setResult(null);
       return;
     }
-    setValue(id);
+    const normalized = normalizeProductId(id);
+    setValue(normalized);
+    if (!PRODUCT_ID_PATTERN.test(normalized)) {
+      setResult({ status: "invalid", query: id });
+      return;
+    }
+    let cancelled = false;
     setChecking(true);
-    const t = setTimeout(() => {
-      setResult(lookupDemoProduct(id));
-      setChecking(false);
-    }, 450);
-    return () => clearTimeout(t);
+    apiRequest<{
+      result: string;
+      product: { public_code: string; name: string; category: string | null; description: string | null; manufacturer: string | null; batch_number: string | null; manufactured_on: string | null } | null;
+      dpp: { origin_country?: string | null; batch_number?: string | null; manufactured_on?: string | null } | null;
+    }>(`/api/verify/${encodeURIComponent(normalized)}`)
+      .then((response) => {
+        if (cancelled) return;
+        if (response.result === "valid" && response.product) {
+          const product = response.product;
+          setResult({
+            status: "registered",
+            product: {
+              id: product.public_code,
+              name: product.name,
+              manufacturer: product.manufacturer || "Not provided",
+              country: response.dpp?.origin_country || "Not provided",
+              category: product.category || "Product",
+              batch: response.dpp?.batch_number || product.batch_number || "Not provided",
+              registeredOn: response.dpp?.manufactured_on || product.manufactured_on || "Not provided",
+              tagType: "NFC / QR",
+              description: product.description || "No product description provided.",
+            },
+          });
+        } else if (["revoked", "suspicious", "not_verified"].includes(response.result) && response.product) {
+          const product = response.product;
+          setResult({
+            status: "inactive",
+            reason: response.result === "revoked" ? "revoked by the manufacturer" : "identity could not be fully verified",
+            product: {
+              id: product.public_code,
+              name: product.name,
+              manufacturer: product.manufacturer || "Not provided",
+              country: response.dpp?.origin_country || "Not provided",
+              category: product.category || "Product",
+              batch: response.dpp?.batch_number || product.batch_number || "Not provided",
+              registeredOn: response.dpp?.manufactured_on || product.manufactured_on || "Not provided",
+              tagType: "NFC / QR",
+              description: product.description || "No product description provided.",
+            },
+          });
+        } else {
+          setResult({ status: "not_found", query: normalized });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setResult({ status: "not_found", query: normalized });
+      })
+      .finally(() => {
+        if (!cancelled) setChecking(false);
+      });
+    return () => { cancelled = true; };
   }, [id]);
 
   function onSubmit(e: FormEvent) {
@@ -134,21 +186,7 @@ function VerifyPage() {
               </div>
             </div>
 
-            <DemoNotice className="mt-6">
-              The verification database is not connected yet. Results below are a preview of the interface. Try{" "}
-              {[DEMO_IDS.registered, DEMO_IDS.inactive, DEMO_IDS.notFound].map((demoId, i) => (
-                <span key={demoId}>
-                  <button
-                    type="button"
-                    onClick={() => navigate({ search: { id: demoId } })}
-                    className="font-mono font-medium underline underline-offset-2 hover:text-teal-strong"
-                  >
-                    {demoId}
-                  </button>
-                  {i < 2 ? ", " : "."}
-                </span>
-              ))}
-            </DemoNotice>
+
           </div>
 
           <div aria-live="polite" className="mt-8">
@@ -195,7 +233,7 @@ function ResultCard({ result }: { result: VerificationResult }) {
   }
   if (result.status === "inactive") {
     return (
-      <StatusShell tone="warning" icon={AlertTriangle} title="Inactive product identity" demo>
+      <StatusShell tone="warning" icon={AlertTriangle} title="Inactive product identity">
         <p>
           This ID exists but is no longer active ({result.reason.toLowerCase()}). This can happen when a product line is
           retired. If you just bought this item, contact the manufacturer.
@@ -205,7 +243,7 @@ function ResultCard({ result }: { result: VerificationResult }) {
     );
   }
   return (
-    <StatusShell tone="success" icon={BadgeCheck} title="Registered product" demo>
+    <StatusShell tone="success" icon={BadgeCheck} title="Registered product">
       <p>This product is registered on TAGVERIS by its manufacturer.</p>
       <ProductDetails product={result.product} />
     </StatusShell>
@@ -222,13 +260,11 @@ function StatusShell({
   tone,
   icon: Icon,
   title,
-  demo,
   children,
 }: {
   tone: keyof typeof tones;
   icon: typeof BadgeCheck;
   title: string;
-  demo?: boolean;
   children: React.ReactNode;
 }) {
   const t = tones[tone];
@@ -239,11 +275,7 @@ function StatusShell({
           <Icon className="h-6 w-6" />
           <h2 className="text-lg font-semibold">{title}</h2>
         </div>
-        {demo && (
-          <span className="rounded border border-current/30 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider">
-            Demo result
-          </span>
-        )}
+
       </div>
       <div className="space-y-6 p-6 text-muted-foreground">{children}</div>
     </div>
