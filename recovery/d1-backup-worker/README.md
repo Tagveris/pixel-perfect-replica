@@ -65,7 +65,7 @@ Do not run this against `tagveris-db` or any database bound to a production Work
    The script loads the dump into an in-memory local SQLite database, compares table names and counts with the remote recovery database, and exits non-zero on any mismatch. Record the SQL dump hash, manifest bookmark, verifier JSON output, restore date, and operator in the recovery drill record. Investigate every mismatch before declaring the drill successful.
 7. Keep the recovery database isolated and delete it only after the drill has been reviewed and the evidence retained. Never point production Worker bindings at it.
 
-The repository does not yet automate the isolated restore or compare table counts. Until a drill has actually been completed and recorded, the backup system is not considered production-ready.
+The repository includes a verifier that automates table-name and per-table row-count comparison, but it does not automate creating the recovery database or importing the SQL dump. An operator must perform those isolated restore steps and retain the evidence. Until a drill has actually been completed and recorded, the backup system is not considered production-ready.
 
 ## Local checks
 
