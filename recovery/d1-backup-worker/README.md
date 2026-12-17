@@ -17,7 +17,7 @@ This is an isolated Cloudflare Worker + Workflow for scheduled exports of the pr
 
 1. Confirm the R2 bucket `tagveris-recovery-archive` is private and in the EU jurisdiction.
 2. Set `ACCOUNT_ID` and `DATABASE_ID` in the Worker variables. Use the production D1 ID only after staging validation.
-3. Create a dedicated Cloudflare API token with the `D1 Write` permission required by the D1 export endpoint and save it as the Worker secret `D1_REST_API_TOKEN`. Never commit the token.
+3. Create a dedicated Cloudflare API token with the `D1 Write` permission required by the D1 export endpoint and save it as the Worker secret `D1_REST_API_TOKEN`. Never commit the token. Do not reuse this Worker token for restore verification.
 4. Optionally add `ALERT_WEBHOOK_URL` as a secret.
 5. Bind the existing R2 bucket as `BACKUP_BUCKET`.
 6. First deploy against an isolated test D1 database and verify the SQL dump, manifest, checksum, retention behavior, and restore procedure.
@@ -58,7 +58,7 @@ Do not run this against `tagveris-db` or any database bound to a production Work
 
    ```sh
    export CLOUDFLARE_ACCOUNT_ID='<account-id>'
-   export CLOUDFLARE_API_TOKEN='<read/write-scoped D1 token>'
+   export CLOUDFLARE_API_TOKEN='<operator token with D1 Metadata Read and D1 Read>'
    python3 recovery/d1-backup-worker/scripts/verify_restore.py --sql-file ./tagveris-restore-drill.sql --database-id '<new-recovery-drill-database-id>'
    ```
 
