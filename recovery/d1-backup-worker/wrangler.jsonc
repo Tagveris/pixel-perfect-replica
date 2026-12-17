@@ -15,7 +15,8 @@
   "r2_buckets": [
     {
       "binding": "BACKUP_BUCKET",
-      "bucket_name": "tagveris-recovery-archive"
+      "bucket_name": "tagveris-recovery-archive",
+      "jurisdiction": "eu"
     }
   ],
   "workflows": [
@@ -23,6 +24,7 @@
       "name": "tagveris-d1-backup-workflow",
       "binding": "BACKUP_WORKFLOW",
       "class_name": "D1BackupWorkflow",
+      "jurisdiction": "eu",
       "schedules": ["0 3 * * *"]
     }
   ]
