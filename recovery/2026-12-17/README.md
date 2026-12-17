@@ -127,3 +127,11 @@ After explicit owner authorization:
 6. Review plan enforcement and payment integration separately before enabling paid features; no billing or plan settings were changed.
 
 No production data, Worker secrets, billing settings, nameservers, or deployed Worker code were changed during this audit.
+
+
+### Additional edge protection — 2026-12-17
+
+- Created and verified an active Cloudflare custom firewall ruleset `TAGVERIS edge security` (zone `tagveris.com`, phase `http_request_firewall_custom`). It blocks requests for `/.git/*`, `/.env*`, `/xmlrpc.php`, `/wp-admin/*`, `/wp-login.php`, `/phpmyadmin/*`, and `/vendor/phpunit/*`. These paths are not part of TAGVERIS; sampled requests were automated probes and previously returned 404. Normal website and API routes are not matched by this rule.
+- The custom rule is separate from the managed WAF product; managed WAF remains off on the Free Website plan. The rule was read back from Cloudflare after creation. Monitor telemetry for false positives after deployment.
+- Added scheduled GitHub CodeQL analysis for JavaScript/TypeScript. Initial CodeQL run was still in progress at the time of this note; no clean CodeQL result is claimed yet.
+- Latest CI run `50101026894` passed: dependency install, 8 Vitest tests, and production build. Lint remains outside the gate due the existing formatting debt noted above.
