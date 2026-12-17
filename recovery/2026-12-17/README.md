@@ -29,7 +29,7 @@
 - A private-by-default R2 bucket named `tagveris-recovery-archive` was created successfully in the EU jurisdiction, with Standard storage and the Western Europe location hint.
 - The bucket is currently empty. A D1-compatible SQL export of the recovery database was generated successfully on 2026-12-17, but it was delivered to Cloudflare's temporary export storage via a time-limited signed URL and has NOT yet been copied into this bucket. No scheduled backup job or retention policy has been configured.
 - The bucket's object-list endpoint was rechecked with the EU jurisdiction header on 2026-12-17 and returned an empty list. The connected Cloudflare API can upload R2 objects, but its execution environment is restricted to Cloudflare API endpoints; it cannot fetch the temporary export URL, so the SQL file cannot be transferred through this connection.
-- Both production application Worker settings currently show no cron triggers. No backup Worker or scheduled backup process was found.
+- Cloudflare's architecture scan of both production Workers reported no cron schedules. No backup Worker or scheduled backup process was found.
 - Billing was intentionally left untouched.
  
 ## Remaining recovery risks and hardening
