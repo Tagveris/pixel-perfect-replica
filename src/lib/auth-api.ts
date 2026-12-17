@@ -84,3 +84,28 @@ export function getCurrentSession(): Promise<
 export function logout(): Promise<{ ok: boolean }> {
   return request("/api/auth/logout", { method: "POST" });
 }
+
+export function requestPasswordReset(email: string): Promise<{ ok: boolean; message?: string }> {
+  return request("/api/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ email: email.trim().toLowerCase() }),
+  });
+}
+
+export function validatePasswordResetToken(
+  token: string,
+): Promise<{ ok: boolean; valid: boolean; reason?: string }> {
+  return request(
+    `/api/auth/reset-password/validate?token=${encodeURIComponent(token)}`,
+  );
+}
+
+export function resetPassword(
+  token: string,
+  password: string,
+): Promise<{ ok: boolean; message?: string }> {
+  return request("/api/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ token, password }),
+  });
+}
