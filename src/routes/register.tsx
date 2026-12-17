@@ -1,16 +1,16 @@
 import { useState, type FormEvent } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { AuthShell } from "@/components/site/AuthShell";
-import { DemoNotice } from "@/components/site/PageHero";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { apiPost } from "@/lib/api";
 
 export const Route = createFileRoute("/register")({
   head: () => ({
@@ -27,13 +27,25 @@ export const Route = createFileRoute("/register")({
 });
 
 const COUNTRIES = ["Austria", "Belgium", "Denmark", "Finland", "France", "Germany", "Ireland", "Italy", "Netherlands", "Poland", "Portugal", "Spain", "Sweden", "Other"];
-const VOLUMES = ["Under 1,000 products / year", "1,000 – 10,000", "10,000 – 100,000", "100,000+"];
+const VOLUMES = [
+  { label: "Under 1,000 products / year", value: "500" },
+  { label: "1,000 – 10,000", value: "5000" },
+  { label: "10,000 – 100,000", value: "50000" },
+  { label: "100,000+", value: "100000" },
+];
 
 function RegisterPage() {
+  const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2>(1);
   const [agreed, setAgreed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState({
+    company: "", country: "", vat: "", website: "", volume: "",
+    first: "", last: "", email: "", password: "",
+  });
+  const set = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (step === 1) {
       setStep(2);
@@ -43,9 +55,26 @@ function RegisterPage() {
       toast.error("Please accept the terms to continue.");
       return;
     }
-    toast.info("Registration isn't open yet", {
-      description: "Your details were not sent or stored. Manufacturer accounts open at launch.",
-    });
+    setBusy(true);
+    try {
+      await apiPost("/api/auth/register", {
+        company_name: form.company,
+        country: form.country,
+        vat_number: form.vat,
+        website: form.website,
+        estimated_annual_volume: form.volume,
+        contact_first_name: form.first,
+        contact_last_name: form.last,
+        email: form.email,
+        password: form.password,
+      });
+      toast.success("Your manufacturer account has been created.");
+      await navigate({ to: "/dashboard" });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Registration failed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -64,14 +93,7 @@ function RegisterPage() {
           const done = step > n;
           return (
             <li key={label} className="flex flex-1 items-center gap-2">
-              <span
-                className={cn(
-                  "grid h-7 w-7 shrink-0 place-items-center rounded-full font-mono text-xs",
-                  step === n && "bg-navy text-navy-foreground",
-                  done && "bg-teal text-teal-foreground",
-                  step < n && "bg-muted text-muted-foreground",
-                )}
-              >
+              <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-full font-mono text-xs", step === n && "bg-navy text-navy-foreground", done && "bg-teal text-teal-foreground", step < n && "bg-muted text-muted-foreground")}>
                 {done ? <CheckCircle2 className="h-4 w-4" /> : n}
               </span>
               <span className={cn("font-medium", step < n && "text-muted-foreground")}>{label}</span>
@@ -86,34 +108,30 @@ function RegisterPage() {
           <>
             <div className="space-y-2">
               <Label htmlFor="company">Company name</Label>
-              <Input id="company" required autoComplete="organization" placeholder="Halden & Co. Leatherworks" className="h-11" />
+              <Input id="company" required autoComplete="organization" value={form.company} onChange={(e) => set("company", e.target.value)} placeholder="Halden & Co. Leatherworks" className="h-11" />
             </div>
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="country">Country</Label>
-                <Select required>
+                <Select required value={form.country} onValueChange={(v) => set("country", v)}>
                   <SelectTrigger id="country" className="h-11"><SelectValue placeholder="Select" /></SelectTrigger>
-                  <SelectContent>
-                    {COUNTRIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                  </SelectContent>
+                  <SelectContent>{COUNTRIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="vat">VAT number</Label>
-                <Input id="vat" placeholder="EU VAT ID" className="h-11 font-mono" />
+                <Input id="vat" value={form.vat} onChange={(e) => set("vat", e.target.value)} placeholder="EU VAT ID" className="h-11 font-mono" />
               </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="website">Website</Label>
-              <Input id="website" type="url" placeholder="https://" className="h-11" />
+              <Input id="website" type="url" value={form.website} onChange={(e) => set("website", e.target.value)} placeholder="https://" className="h-11" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="volume">Expected annual product volume</Label>
-              <Select>
+              <Select value={form.volume} onValueChange={(v) => set("volume", v)}>
                 <SelectTrigger id="volume" className="h-11"><SelectValue placeholder="Select a range" /></SelectTrigger>
-                <SelectContent>
-                  {VOLUMES.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}
-                </SelectContent>
+                <SelectContent>{VOLUMES.map((v) => <SelectItem key={v.value} value={v.value}>{v.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <Button type="submit" size="xl" className="w-full">Continue</Button>
@@ -123,39 +141,33 @@ function RegisterPage() {
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="first">First name</Label>
-                <Input id="first" required autoComplete="given-name" className="h-11" />
+                <Input id="first" required autoComplete="given-name" value={form.first} onChange={(e) => set("first", e.target.value)} className="h-11" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="last">Last name</Label>
-                <Input id="last" required autoComplete="family-name" className="h-11" />
+                <Input id="last" required autoComplete="family-name" value={form.last} onChange={(e) => set("last", e.target.value)} className="h-11" />
               </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="reg-email">Work email</Label>
-              <Input id="reg-email" type="email" required autoComplete="email" placeholder="you@company.eu" className="h-11" />
+              <Input id="reg-email" type="email" required autoComplete="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="you@company.eu" className="h-11" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="reg-password">Password</Label>
-              <Input id="reg-password" type="password" required minLength={10} autoComplete="new-password" className="h-11" />
+              <Input id="reg-password" type="password" required minLength={10} autoComplete="new-password" value={form.password} onChange={(e) => set("password", e.target.value)} className="h-11" />
               <p className="text-xs text-muted-foreground">At least 10 characters.</p>
             </div>
             <label className="flex items-start gap-3 text-sm">
               <Checkbox checked={agreed} onCheckedChange={(v) => setAgreed(v === true)} className="mt-0.5" />
-              <span className="text-muted-foreground">
-                I agree to the TAGVERIS terms of service and privacy policy, and confirm I represent this company.
-              </span>
+              <span className="text-muted-foreground">I agree to the TAGVERIS terms of service and privacy policy, and confirm I represent this company.</span>
             </label>
             <div className="flex gap-3">
               <Button type="button" variant="outline" size="xl" onClick={() => setStep(1)}>Back</Button>
-              <Button type="submit" size="xl" className="flex-1">Create account</Button>
+              <Button type="submit" size="xl" className="flex-1" disabled={busy}>{busy ? "Creating account…" : "Create account"}</Button>
             </div>
           </>
         )}
       </form>
-
-      <DemoNotice className="mt-8">
-        Registration is a design preview — nothing you enter is sent or stored yet.
-      </DemoNotice>
     </AuthShell>
   );
 }
