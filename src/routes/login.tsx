@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import { AuthShell } from "@/components/site/AuthShell";
-import { DemoNotice } from "@/components/site/PageHero";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { apiPost, apiRequest } from "@/lib/api";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -24,14 +24,36 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginPage() {
+  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    toast.info("Sign-in isn't available yet", {
-      description: "Manufacturer accounts open at launch. You can explore the dashboard preview meanwhile.",
-    });
+    setBusy(true);
+    try {
+      await apiPost("/api/auth/login", { email, password });
+      toast.success("You are signed in.");
+      await navigate({ to: "/dashboard" });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to sign in. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onForgotPassword() {
+    if (!email.trim()) {
+      toast.info("Enter your work email first.");
+      return;
+    }
+    try {
+      const result = await apiPost<{ message?: string }>("/api/auth/forgot-password", { email });
+      toast.success(result.message || "If this email is registered, a recovery link has been sent.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not request a password reset.");
+    }
   }
 
   return (
@@ -54,25 +76,14 @@ function LoginPage() {
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label htmlFor="password">Password</Label>
-            <button
-              type="button"
-              className="text-xs font-medium text-muted-foreground hover:text-foreground"
-              onClick={() => toast.info("Password reset will be available when accounts open.")}
-            >
+            <button type="button" className="text-xs font-medium text-muted-foreground hover:text-foreground" onClick={onForgotPassword}>
               Forgot password?
             </button>
           </div>
           <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="h-11" />
         </div>
-        <Button type="submit" size="xl" className="w-full">Log in</Button>
+        <Button type="submit" size="xl" className="w-full" disabled={busy}>{busy ? "Signing in…" : "Log in"}</Button>
       </form>
-
-      <DemoNotice className="mt-8">
-        Accounts are not connected yet — no sign-in takes place.{" "}
-        <Link to="/dashboard" className="font-medium underline underline-offset-2">Open the dashboard preview</Link>{" "}
-        or the{" "}
-        <Link to="/admin" className="font-medium underline underline-offset-2">admin preview</Link>.
-      </DemoNotice>
     </AuthShell>
   );
 }
