@@ -11,8 +11,12 @@ export interface D1ExportStartResult {
 }
 
 export interface D1ExportPollResult {
-  signed_url?: string;
-  filename?: string;
+  status?: "active" | "complete" | "error";
+  error?: string;
+  result?: {
+    signed_url?: string;
+    filename?: string;
+  };
 }
 
 export function readCloudflareResult<T>(
@@ -37,17 +41,23 @@ export function getReadyExport(result: D1ExportPollResult): {
   signedUrl: string;
   filename: string;
 } | null {
-  if (!result?.signed_url || !result?.filename) return null;
+  if (result?.status === "error" || result?.error) {
+    throw new Error(`D1 export failed: ${result.error ?? "unknown export error"}`);
+  }
+  if (result?.status !== "complete") return null;
 
-  const url = new URL(result.signed_url);
+  const signedUrl = result.result?.signed_url;
+  const filename = result.result?.filename;
+  if (!signedUrl || !filename) {
+    throw new Error("Completed D1 export response did not contain signed_url and filename");
+  }
+
+  const url = new URL(signedUrl);
   if (url.protocol !== "https:") {
     throw new Error("D1 export signed URL must use HTTPS");
   }
 
-  return {
-    signedUrl: result.signed_url,
-    filename: result.filename,
-  };
+  return { signedUrl, filename };
 }
 
 export function makeBackupKey(
