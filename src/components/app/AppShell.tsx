@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { ExternalLink, Menu } from "lucide-react";
+import { ExternalLink, LogOut, Menu } from "lucide-react";
+import { toast } from "sonner";
+import { apiPost } from "@/lib/api";
 
 import { BRAND_WORDMARK_URL, LogoSymbol } from "@/components/site/Logo";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -22,6 +24,15 @@ function SidebarContent({
   nav,
   onNavigate,
 }: Omit<AppShellProps, "children" | "notice"> & { onNavigate?: () => void }) {
+  const navigate = useNavigate();
+  async function signOut() {
+    try {
+      await apiPost("/api/auth/logout", {});
+      await navigate({ to: area === "Admin" ? "/admin/login" : "/login", replace: true });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not sign out.");
+    }
+  }
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="px-5 py-5">
@@ -52,6 +63,9 @@ function SidebarContent({
         <Link to="/" className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-sidebar-primary hover:underline">
           Back to website <ExternalLink className="h-3 w-3" />
         </Link>
+        <button type="button" onClick={() => { void signOut(); onNavigate?.(); }} className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-sidebar-foreground/70 hover:text-sidebar-foreground">
+          <LogOut className="h-3 w-3" /> Sign out
+        </button>
       </div>
     </div>
   );
