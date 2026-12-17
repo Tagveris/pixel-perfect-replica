@@ -79,7 +79,7 @@ After explicit owner authorization:
 ## Backup status — 2026-12-17
 
 - Production D1 `tagveris-db` is a production database with 14 tables, approximately 192 KiB, running in Western Europe. A current D1 Time Travel bookmark is available.
-- D1 Time Travel is built in and does not require a separate scheduled backup job. Its retention window depends on the Cloudflare Workers plan; do not assume a particular duration without checking the plan.
+- D1 Time Travel is built in and does not require a separate scheduled backup job. Read-only bookmark checks succeeded for timestamps 8 and 20 days in the past, confirming at least 20 days of point-in-time history is currently available. A 31-day timestamp predates this database's 2026-11-22 creation date, so it cannot establish the upper retention limit.
 - The private EU R2 bucket `tagveris-recovery-archive` still contains zero objects.
 - No backup Worker or Cron schedule exists among the six Workers currently in the account.
 - Long-term portable backups are therefore not yet configured. Cloudflare documents a D1 export-to-R2 Workflow pattern; implementing it requires a dedicated, narrowly scoped D1 export API token stored as a Worker secret. Do not copy production data or deploy the workflow until that credential and the backup/retention policy are explicitly approved.
