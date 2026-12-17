@@ -130,9 +130,14 @@ async function rateLimit(db, key, limit, windowSeconds) {
 function adminSession(env) {
   return { admin: true, sessionId: "admin", user: { id: "admin", email: env.ADMIN_EMAIL || "admin", role: "admin", email_verified: true, created_at: null, last_login_at: null }, manufacturer: null };
 }
+function adminSessionSecret(env) {
+  const secret = String(env.ADMIN_SESSION_SECRET || "").trim().toLowerCase();
+  // Require a separately managed 256-bit random secret; never reuse the password verifier.
+  return /^[a-f0-9]{64}$/.test(secret) ? secret : null;
+}
 async function adminToken(env, expiresAtMs) {
-  const secret = env.ADMIN_SESSION_SECRET || env.ADMIN_PW_HASH;
-  if (!secret) return null;
+  const secret = adminSessionSecret(env);
+  if (!secret) throw new Error("ADMIN_SESSION_SECRET must be configured as 32 random bytes encoded in hex.");
   return `adm.${expiresAtMs}.${await hmacHex(secret, `admin:${expiresAtMs}`)}`;
 }
 async function verifyAdminToken(env, token) {
@@ -140,8 +145,8 @@ async function verifyAdminToken(env, token) {
   if (parts.length !== 3 || parts[0] !== "adm") return false;
   const exp = Number(parts[1]);
   if (!Number.isFinite(exp) || exp < Date.now()) return false;
-  const secret = env.ADMIN_SESSION_SECRET || env.ADMIN_PW_HASH;
-  if (!secret) return null;
+  const secret = adminSessionSecret(env);
+  if (!secret) return false;
   const expected = await hmacHex(secret, `admin:${exp}`);
   return timingSafeEqual(expected, parts[2]);
 }
@@ -375,6 +380,7 @@ async function handleLogin(db, request) {
   return json({ ...payload, data: payload.user }, 200, { "set-cookie": sessionCookie(sessionId) });
 }
 async function handleAdminLogin(db, request, env) {
+  if (!adminSessionSecret(env)) return fail("Administratoriaus sesijos saugos raktas nesukonfigūruotas.", 503, "admin_session_secret_missing");
   const body = await readBody(request);
   const email = String(pick(body, "email") || "").toLowerCase().trim();
   const password = String(pick(body, "password") || "");
