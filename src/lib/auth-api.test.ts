@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getCurrentSession, loginWithPassword, logout } from "./auth-api";
+import {\n  getCurrentSession,\n  loginWithPassword,\n  logout,\n  requestPasswordReset,\n  resetPassword,\n  validatePasswordResetToken,\n} from "./auth-api";
 
 afterEach(() => {
   vi.unstubAllEnvs();
