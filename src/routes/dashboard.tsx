@@ -1,9 +1,10 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { History, LayoutDashboard, Package, PlusCircle, Settings, Tags } from "lucide-react";
 
 import { AppShell, type AppNavItem } from "@/components/app/AppShell";
 import { noindexHead } from "@/components/app/AppUI";
-import { DEMO_MANUFACTURER } from "@/lib/demo-data";
+import { apiRequest } from "@/lib/api";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => noindexHead("Manufacturer Dashboard — TAGVERIS", "Manage registered products, NFC/QR tags and verification history."),
@@ -19,13 +20,46 @@ const NAV: AppNavItem[] = [
   { to: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
 
+type Session = {
+  authenticated: boolean;
+  user: { email: string; role: string } | null;
+  manufacturer: { company_name: string; status: string; country?: string | null } | null;
+};
+
 function DashboardLayout() {
+  const navigate = useNavigate();
+  const [session, setSession] = useState<Session | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest<Session>("/api/auth/session")
+      .then((result) => {
+        if (cancelled) return;
+        if (!result.authenticated || !result.user) {
+          void navigate({ to: "/login", replace: true });
+          return;
+        }
+        setSession(result);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => { cancelled = true; };
+  }, [navigate]);
+
+  if (failed) return <div className="grid min-h-screen place-items-center p-6 text-center text-sm text-muted-foreground">Could not connect to your account. Please refresh and try again.</div>;
+  if (!session) return <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">Loading your TAGVERIS account…</div>;
+
+  const manufacturerName = session.manufacturer?.company_name || session.user.email;
+  const accountDetail = session.manufacturer?.status === "active" ? "Manufacturer account" : "Awaiting company approval";
+
   return (
     <AppShell
       area="Manufacturer"
-      account={{ name: DEMO_MANUFACTURER.name, detail: `${DEMO_MANUFACTURER.plan} plan · Demo account` }}
+      account={{ name: manufacturerName, detail: accountDetail }}
       nav={NAV}
-      notice="This dashboard shows example data. Changes are not saved until the database is connected."
+      notice=""
     >
       <Outlet />
     </AppShell>
