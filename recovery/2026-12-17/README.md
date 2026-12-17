@@ -57,3 +57,17 @@
 - Safe verification sequence: inspect Resend Logs for the failed request and its raw response; confirm the exact From-domain is verified in Resend; confirm the active API key is allowed to send from that exact domain. Do not expose the key or paste it into chat. Only after the cause is fixed should one controlled test email be sent to an authorized test mailbox.
 - References: Resend [403 log visibility](https://resend.com/changelog/improved-logs-visibility) and [API key permissions](https://resend.com/changelog/new-api-key-permissions).
 - No Resend credentials were read or changed, and no email was sent during this follow-up.
+
+## Additional production code audit — 2026-12-17
+
+The deployed API source was compared with the archived source. The following issues were confirmed by static inspection:
+
+1. **Rate-limit fail-open:** `rateLimit()` returns `true` when the D1 operation errors. This disables throttling during a database fault for login, registration, password reset, chat and public verification. Recommended correction: fail closed for abuse-sensitive endpoints, with explicit monitoring so a D1 outage is visible.
+2. **Contact email HTML injection:** `/api/contact-notify` interpolates user-submitted name, email, company and message directly into HTML without escaping. Escape HTML special characters before constructing the message.
+3. **Contact endpoint reports false success:** `/api/contact-notify` returns `{ok:true}` even when Resend fails or the message is only queued. Return an explicit delivery result and apply an IP-based rate limit.
+4. **Password-reset diagnostics are dropped:** `sendMail()` records only the HTTP status and `sendResetEmail()` does not return the error, while the caller reads `sent.error`. Preserve a bounded, sanitized provider error name/message and return it to the caller; never log API keys or reset tokens.
+5. **Tag creation response includes internal hash:** `handleTags()` returns the complete tag row, including `secret_hash`, in the create response. Omit that field from all API responses.
+
+These are source-level findings, not claims that a production patch has been deployed. The API Worker currently has secret bindings and a D1 binding; a production upload must preserve all existing bindings and secrets. No production API deployment was attempted during this audit to avoid accidentally dropping credentials or breaking authentication/email. Billing was not inspected or changed.
+
+The outbox has old queued records from 2026-12-11 and one failed HTTP 403 record; later messages on 2026-12-11, 2026-12-15 and 2026-12-16 show successful sends. Do not replay old queued messages automatically.
