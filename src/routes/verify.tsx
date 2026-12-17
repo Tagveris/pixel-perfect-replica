@@ -214,7 +214,7 @@ function ScanningState() {
 function ResultCard({ result }: { result: VerificationResult }) {
   if (result.status === "invalid") {
     return (
-      <StatusShell tone="warning" icon={AlertTriangle} title="That doesn't look like a product ID" demo>
+      <StatusShell tone="warning" icon={AlertTriangle} title="That doesn't look like a product ID">
         <p>
           TAGVERIS product IDs look like <span className="font-mono">TGV-XXXX-XXXX</span>. Please check the label and try again.
         </p>
@@ -223,7 +223,7 @@ function ResultCard({ result }: { result: VerificationResult }) {
   }
   if (result.status === "not_found") {
     return (
-      <StatusShell tone="danger" icon={SearchX} title="Product not found" demo>
+      <StatusShell tone="danger" icon={SearchX} title="Product not found">
         <p>
           No registered product matches <span className="font-mono font-medium">{result.query}</span>. Check the ID for typos.
           If it is correct, the product may not be registered on TAGVERIS — contact the seller or manufacturer.
