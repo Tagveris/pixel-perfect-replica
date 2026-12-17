@@ -27,7 +27,7 @@
 
 - R2 API access was verified on 2026-12-17.
 - A private-by-default R2 bucket named `tagveris-recovery-archive` was created successfully in the EU jurisdiction, with Standard storage and the Western Europe location hint.
-- The bucket is currently empty. No SQL export has yet been uploaded, and no scheduled backup job or retention policy has been configured.
+- The bucket is currently empty. A D1-compatible SQL export of the recovery database was generated successfully on 2026-12-17, but it was delivered to Cloudflare's temporary export storage via a time-limited signed URL and has NOT yet been copied into this bucket. No scheduled backup job or retention policy has been configured.
 - The first 10 GB-month of Standard storage, first 1 million Class A requests and first 10 million Class B requests are included monthly; usage above those allowances is billable. Egress is free. Check current Cloudflare R2 pricing before increasing backup volume or request frequency.
 - Billing profile and subscription status could not be independently verified through the connected API because the connection lacks Billing Read permission. The successful R2 bucket API response proves the R2 API is reachable, not that the payment method is valid or invoices are paid.
 
