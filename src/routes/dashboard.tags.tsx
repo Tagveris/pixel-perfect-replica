@@ -35,7 +35,6 @@ function TagsPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const active = tags.filter((tag) => tag.status === "active");
   const nfc = tags.filter((tag) => tag.tag_type === "nfc");
   const qr = tags.filter((tag) => tag.tag_type === "qr");
 
