@@ -7,7 +7,7 @@ This is an isolated Cloudflare Worker + Workflow for scheduled exports of the pr
 - The Worker has no D1 write binding and never runs SQL against production.
 - It requests a D1 SQL export through Cloudflare's D1 export API and stores the resulting dump in R2.
 - R2 objects are encrypted at rest by Cloudflare (AES-256) and in transit over TLS. The bucket must remain private.
-- Each backup is timestamped and has a JSON manifest with the D1 bookmark, size, R2 ETag, and SHA-256 checksum. The Worker reads the stored object back and verifies the bytes before recording success. The initial implementation intentionally rejects exports larger than 64 MiB rather than risking Worker memory exhaustion; raise this limit only after implementing and testing streaming checksums.
+- Each backup is timestamped and has a JSON manifest with the D1 bookmark, size, R2 ETag, and SHA-256 checksum. The Worker reads the stored object back and verifies the bytes before recording success. The Worker enforces a 64 MiB maximum while streaming the signed export response, cancelling the download as soon as the limit is exceeded so a missing or inaccurate Content-Length header cannot cause unbounded buffering. Raise this limit only after reviewing the Worker's memory budget and adding a tested streaming-to-R2 implementation.
 - Cloudflare documents that an active D1 export can block other database requests. The scheduled export is therefore set for 03:00 UTC; confirm the maintenance window and observe production latency before enabling it.
 - Retention defaults to 90 days and only deletes objects under this database's backup prefix.
 - A failed export, upload, or verification fails the Workflow. An optional `ALERT_WEBHOOK_URL` secret can receive failure notifications.
