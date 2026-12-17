@@ -34,7 +34,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
 
   const payload = (await response.json().catch(() => null)) as
-    | (T & { message?: string; error?: string })
+    | (T & { ok?: boolean; message?: string; error?: string })
     | null;
 
   if (!response.ok || !payload || payload.ok === false) {
