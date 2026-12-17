@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Compare table names and row counts in a D1 SQL dump with an isolated D1 restore."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sqlite3
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+
+API_BASE = "https://api.cloudflare.com/client/v4"
+PRODUCTION_DATABASE_IDS = {"5a538838-50fb-4697-8313-e6b0290ac320"}
+STALE_RECOVERY_DATABASE_IDS = {"ac2e5555-6683-4dcd-a2c2-ceb65a8bb70a"}
+
+
+def api_request(url: str, token: str, method: str = "GET", body: dict | None = None):
+    data = json.dumps(body).encode() if body is not None else None
+    request = urllib.request.Request(
+        url,
+        data=data,
+        method=method,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            payload = json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"Cloudflare API returned HTTP {error.code}") from error
+    if not payload.get("success"):
+        messages = "; ".join(item.get("message", "") for item in payload.get("errors", []))
+        raise RuntimeError(f"Cloudflare API request failed: {messages or 'unknown error'}")
+    return payload.get("result")
+
+
+def quote_identifier(value: str) -> str:
+    return '"' + value.replace('"', '""') + '"'
+
+
+def local_table_counts(sql_file: Path) -> dict[str, int]:
+    with sqlite3.connect(":memory:") as connection:
+        connection.executescript(sql_file.read_text(encoding="utf-8"))
+        tables = connection.execute(
+            "SELECT name FROM sqlite_schema "
+            "WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != '_cf_KV' "
+            "ORDER BY name"
+        ).fetchall()
+        return {
+            name: connection.execute(
+                f"SELECT COUNT(*) FROM {quote_identifier(name)}"
+            ).fetchone()[0]
+            for (name,) in tables
+        }
+
+
+def remote_table_counts(
+    account_id: str, database_id: str, token: str, table_names: list[str]
+) -> dict[str, int]:
+    url = f"{API_BASE}/accounts/{account_id}/d1/database/{database_id}/query"
+    batch = [
+        {"sql": f"SELECT COUNT(*) AS row_count FROM {quote_identifier(name)}"}
+        for name in table_names
+    ]
+    result = api_request(url, token, method="POST", body={"batch": batch})
+    if not isinstance(result, list) or len(result) != len(table_names):
+        raise RuntimeError("D1 returned an unexpected batch-query response")
+
+    counts: dict[str, int] = {}
+    for name, item in zip(table_names, result, strict=True):
+        if not item.get("success") or not item.get("results"):
+            raise RuntimeError(f"Could not count rows in restored table {name}")
+        counts[name] = int(item["results"][0]["row_count"])
+    return counts
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sql-file", required=True, type=Path)
+    parser.add_argument("--database-id", required=True)
+    args = parser.parse_args()
+
+    account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
+    token = os.environ.get("CLOUDFLARE_API_TOKEN")
+    if not account_id or not token:
+        parser.error("Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN")
+    if not args.sql_file.is_file():
+        parser.error(f"SQL file not found: {args.sql_file}")
+    if args.database_id in PRODUCTION_DATABASE_IDS:
+        parser.error("Refusing to query the production D1 database")
+    if args.database_id in STALE_RECOVERY_DATABASE_IDS:
+        parser.error("Refusing to use the known stale pre-cleanup recovery database")
+
+    metadata = api_request(
+        f"{API_BASE}/accounts/{account_id}/d1/database/{args.database_id}", token
+    )
+    name = metadata.get("name", "")
+    jurisdiction = metadata.get("jurisdiction")
+    if not name.startswith("tagveris-recovery-drill") or jurisdiction != "eu":
+        parser.error(
+            "Target must be a dedicated EU database named "
+            "'tagveris-recovery-drill*'; no other database will be checked"
+        )
+
+    local_counts = local_table_counts(args.sql_file)
+    remote_counts = remote_table_counts(
+        account_id, args.database_id, token, sorted(local_counts)
+    )
+
+    missing = sorted(set(local_counts) - set(remote_counts))
+    extra = sorted(set(remote_counts) - set(local_counts))
+    mismatches = {
+        table: {"dump": local_counts[table], "restored": remote_counts[table]}
+        for table in sorted(set(local_counts) & set(remote_counts))
+        if local_counts[table] != remote_counts[table]
+    }
+
+    report = {
+        "database": name,
+        "database_id": args.database_id,
+        "jurisdiction": jurisdiction,
+        "tables_in_dump": len(local_counts),
+        "tables_in_restore": len(remote_counts),
+        "missing_tables": missing,
+        "unexpected_tables": extra,
+        "row_count_mismatches": mismatches,
+        "verified": not missing and not extra and not mismatches,
+    }
+    print(json.dumps(report, indent=2))
+    return 0 if report["verified"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
