@@ -37,11 +37,14 @@ function NewProductPage() {
         name: form.get("name"),
         sku: form.get("sku"),
         category: form.get("category"),
-        manufactured_on: form.get("origin"),
         batch_number: form.get("batch"),
         description: form.get("description"),
       });
       try {
+        await apiPost(`/api/products/${response.product.id}/dpp`, {
+          origin_country: form.get("origin"),
+          batch_number: form.get("batch"),
+        });
         await apiPost("/api/tags", { product_id: response.product.id, tag_type: tagType });
         toast.success(`Product created and ${tagType.toUpperCase()} tag assigned.`);
       } catch (tagError) {
