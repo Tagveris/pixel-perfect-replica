@@ -81,24 +81,23 @@ def remote_table_counts(
     account_id: str, database_id: str, token: str, table_names: list[str]
 ) -> dict[str, int]:
     url = f"{API_BASE}/accounts/{account_id}/d1/database/{database_id}/query"
-    if not table_names:
-        return {}
-
-    batch = [
-        {"sql": f"SELECT COUNT(*) AS row_count FROM {quote_identifier(name)}"}
-        for name in table_names
-    ]
-    result = api_request(url, token, method="POST", body={"batch": batch})
-    if not isinstance(result, list) or len(result) != len(table_names):
-        raise RuntimeError("D1 returned an unexpected batch-query response")
-
     counts: dict[str, int] = {}
-    for name, item in zip(table_names, result, strict=True):
-        if not item.get("success") or not item.get("results"):
+    # The D1 REST query endpoint accepts one SQL statement per request.
+    # Query tables individually instead of sending an unsupported batch payload.
+    for name in sorted(table_names):
+        result = api_request(
+            url,
+            token,
+            method="POST",
+            body={"sql": f"SELECT COUNT(*) AS row_count FROM {quote_identifier(name)}"},
+        )
+        if not isinstance(result, list) or not result or not result[0].get("success"):
             raise RuntimeError(f"Could not count rows in restored table {name}")
-        counts[name] = int(item["results"][0]["row_count"])
+        rows = result[0].get("results", [])
+        if not rows:
+            raise RuntimeError(f"D1 returned no row count for restored table {name}")
+        counts[name] = int(rows[0]["row_count"])
     return counts
-
 
 def compare_table_counts(
     dump_counts: dict[str, int], restored_counts: dict[str, int]
