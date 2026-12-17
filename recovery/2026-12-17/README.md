@@ -47,3 +47,13 @@
 - Static inspection of the deployed API source shows that `sendMail` records only the HTTP status (for example, `HTTP 403`) and discards Resend's response body. The next safe diagnostic step is to inspect the Resend account's domain-verification and API-key status, then add bounded, sanitized provider-error logging before attempting a controlled test send.
 - The API Worker has an EMAIL_API_KEY secret binding and a Cloudflare Email binding. Secret values were not read. The current archived `sendMail` implementation calls the Resend HTTP API; it does not use the Cloudflare Email binding.
 - No production code, DNS, customer records, or queued messages were changed during these checks.
+
+
+## Resend 403 follow-up — 2026-12-17
+
+- Queried the production `email_outbox` read-only: 4 messages are `sent`, 4 are `queued`, and 1 is `failed` with `HTTP 403`. The queued messages were not retried.
+- The deployed source constructs the sender from `env.EMAIL_FROM`, falling back to `TAGVERIS <noreply@send.tagveris.com>`. It sends via `POST https://api.resend.com/emails` and currently discards the response body on non-2xx responses.
+- A Resend 403 is not enough to distinguish the cause. Resend's own troubleshooting update says its dashboard exposes the raw response and contextual guidance for 403s; its API-key permissions documentation also supports domain-restricted sending keys. The exact raw error and the configured `EMAIL_FROM` value still need to be checked in the Resend account/dashboard.
+- Safe verification sequence: inspect Resend Logs for the failed request and its raw response; confirm the exact From-domain is verified in Resend; confirm the active API key is allowed to send from that exact domain. Do not expose the key or paste it into chat. Only after the cause is fixed should one controlled test email be sent to an authorized test mailbox.
+- References: Resend [403 log visibility](https://resend.com/changelog/improved-logs-visibility) and [API key permissions](https://resend.com/changelog/new-api-key-permissions).
+- No Resend credentials were read or changed, and no email was sent during this follow-up.
