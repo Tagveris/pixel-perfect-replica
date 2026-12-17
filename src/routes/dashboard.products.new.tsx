@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ImagePlus, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { DEMO_TAGS } from "@/lib/demo-data";
+import { apiPost } from "@/lib/api";
 
 export const Route = createFileRoute("/dashboard/products/new")({
   head: () => noindexHead("Add Product — TAGVERIS Dashboard", "Register a new product and assign a tag."),
@@ -17,8 +17,10 @@ export const Route = createFileRoute("/dashboard/products/new")({
 });
 
 function NewProductPage() {
+  const navigate = useNavigate();
   const [images, setImages] = useState<string[]>([]);
-  const freeTags = DEMO_TAGS.filter((t) => t.status === "unassigned");
+  const [tagType, setTagType] = useState("qr");
+  const [busy, setBusy] = useState(false);
 
   function onFiles(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []).slice(0, 6 - images.length);
@@ -26,9 +28,33 @@ function NewProductPage() {
     e.target.value = "";
   }
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    toast.info("Product not saved", { description: "Saving products will work once the database is connected." });
+    const form = new FormData(e.currentTarget);
+    setBusy(true);
+    try {
+      const response = await apiPost<{ product: { id: string; public_code: string } }>("/api/products", {
+        name: form.get("name"),
+        sku: form.get("sku"),
+        category: form.get("category"),
+        manufactured_on: form.get("origin"),
+        batch_number: form.get("batch"),
+        description: form.get("description"),
+      });
+      try {
+        await apiPost("/api/tags", { product_id: response.product.id, tag_type: tagType });
+        toast.success(`Product created and ${tagType.toUpperCase()} tag assigned.`);
+      } catch (tagError) {
+        toast.warning("Product created, but the tag could not be assigned.", {
+          description: tagError instanceof Error ? tagError.message : "You can assign a tag from the product later.",
+        });
+      }
+      await navigate({ to: "/dashboard/products/$productId", params: { productId: response.product.id } });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Product could not be saved.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -48,27 +74,27 @@ function NewProductPage() {
             <div className="grid gap-5 p-5 sm:grid-cols-2">
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="name">Product name</Label>
-                <Input id="name" required placeholder="e.g. Weekender Travel Bag — Cognac" />
+                <Input id="name" name="name" required placeholder="e.g. Weekender Travel Bag — Cognac" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="sku">SKU</Label>
-                <Input id="sku" placeholder="HC-WKD-COG" className="font-mono" />
+                <Input id="sku" name="sku" placeholder="HC-WKD-COG" className="font-mono" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="category">Category</Label>
-                <Input id="category" placeholder="Bags" />
+                <Input id="category" name="category" placeholder="Bags" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="origin">Country of origin</Label>
-                <Input id="origin" placeholder="Portugal" />
+                <Input id="origin" name="origin" placeholder="Portugal" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="batch">Batch / lot</Label>
-                <Input id="batch" placeholder="HC-2026-11-A" className="font-mono" />
+                <Input id="batch" name="batch" placeholder="HC-2026-11-A" className="font-mono" />
               </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="description">Description</Label>
-                <Textarea id="description" rows={4} placeholder="Materials, care instructions, warranty…" />
+                <Textarea id="description" name="description" rows={4} placeholder="Materials, care instructions, warranty…" />
               </div>
             </div>
           </Panel>
@@ -107,43 +133,21 @@ function NewProductPage() {
             <div className="space-y-5 p-5">
               <div className="space-y-2">
                 <Label htmlFor="tag-type">Tag type</Label>
-                <Select defaultValue="NFC">
+                <Select value={tagType} onValueChange={setTagType}>
                   <SelectTrigger id="tag-type"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="NFC">NFC</SelectItem>
-                    <SelectItem value="QR">QR</SelectItem>
-                    <SelectItem value="Secure NFC">Secure NFC</SelectItem>
+                    <SelectItem value="nfc">NFC</SelectItem>
+                    <SelectItem value="qr">QR</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="tag">Assign tag</Label>
-                <Select>
-                  <SelectTrigger id="tag"><SelectValue placeholder="Select an available tag" /></SelectTrigger>
-                  <SelectContent>
-                    {freeTags.map((t) => (
-                      <SelectItem key={t.id} value={t.id}>
-                        <span className="font-mono">{t.id}</span> · {t.type}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">{freeTags.length} unassigned tags in your account.</p>
-              </div>
+              <p className="text-xs text-muted-foreground">A new unique tag identifier will be generated and linked to this product when it is saved.</p>
             </div>
           </Panel>
           <Panel title="Publishing">
             <div className="space-y-3 p-5">
-              <Button type="submit" size="lg" className="w-full">Register product</Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="lg"
-                className="w-full"
-                onClick={() => toast.info("Draft not saved", { description: "Drafts will be saved once the database is connected." })}
-              >
-                Save as draft
-              </Button>
+              <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Saving product…" : "Register product"}</Button>
+
             </div>
           </Panel>
         </div>
