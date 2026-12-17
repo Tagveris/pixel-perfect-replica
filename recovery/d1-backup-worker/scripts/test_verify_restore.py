@@ -3,7 +3,12 @@
 import unittest
 from unittest.mock import patch
 
-from verify_restore import (\n    compare_schema_objects, compare_table_counts, quote_identifier, remote_table_counts,\n)
+from verify_restore import (
+    compare_schema_objects,
+    compare_table_counts,
+    quote_identifier,
+    remote_table_counts,
+)
 
 
 class CompareTableCountsTests(unittest.TestCase):
