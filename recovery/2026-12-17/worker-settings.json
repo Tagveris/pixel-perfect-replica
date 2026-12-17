@@ -1,0 +1,112 @@
+{
+  "snapshot_date": "2026-12-17",
+  "production": {
+    "app_worker": "tagveris-app",
+    "api_worker": "tagveris-api",
+    "api_d1_database": "5a538838-50fb-4697-8313-e6b0290ac320",
+    "app_bindings": [
+      {
+        "name": "API",
+        "type": "service",
+        "service": "tagveris-api"
+      },
+      {
+        "name": "DB",
+        "type": "d1",
+        "database_id": "5a538838-50fb-4697-8313-e6b0290ac320"
+      },
+      {
+        "name": "SITE",
+        "type": "service",
+        "service": "pixel-perfect-replica"
+      }
+    ],
+    "api_bindings": [
+      {
+        "name": "ADMIN_EMAIL",
+        "type": "secret_text"
+      },
+      {
+        "name": "ADMIN_PW_HASH",
+        "type": "secret_text"
+      },
+      {
+        "name": "ADMIN_PW_SALT",
+        "type": "secret_text"
+      },
+      {
+        "name": "ADMIN_SESSION_SECRET",
+        "type": "secret_text"
+      },
+      {
+        "name": "AI",
+        "type": "ai"
+      },
+      {
+        "name": "DB",
+        "type": "d1",
+        "database_id": "5a538838-50fb-4697-8313-e6b0290ac320"
+      },
+      {
+        "name": "EMAIL",
+        "type": "send_email"
+      },
+      {
+        "name": "EMAIL_API_KEY",
+        "type": "secret_text"
+      },
+      {
+        "name": "RL",
+        "type": "kv_namespace",
+        "namespace_id": "c06a1d2a3d9c4040becb33ed12a5203e"
+      }
+    ],
+    "compatibility_date": "2026-11-01",
+    "compatibility_flags": [],
+    "usage_model": "standard",
+    "secret_values_stored": false,
+    "routes": [
+      "tagveris.com/* -> tagveris-app",
+      "www.tagveris.com/* -> tagveris-app",
+      "tagveris.com/api/* -> tagveris-api",
+      "www.tagveris.com/api/* -> tagveris-api",
+      "tagveris.com/p/* -> tagveris-app",
+      "tagveris.com/verify -> tagveris-app",
+      "tagveris.com/login -> tagveris-app",
+      "tagveris.com/register -> tagveris-app",
+      "tagveris.com/dashboard -> tagveris-app",
+      "tagveris.com/admin -> tagveris-app",
+      "demo.tagveris.com/* -> tagveris-demo",
+      "preview.tagveris.com/* -> tagveris-preview"
+    ]
+  },
+  "database_backup": {
+    "name": "tagveris-recovery-20261217",
+    "id": "ac2e5555-6683-4dcd-a2c2-ceb65a8bb70a",
+    "jurisdiction": "eu",
+    "tables": 14,
+    "rows": 166,
+    "row_counts": {
+      "schema_migrations": 1,
+      "manufacturers": 7,
+      "users": 7,
+      "sessions": 13,
+      "auth_tokens": 2,
+      "products": 2,
+      "product_tags": 3,
+      "verifications": 18,
+      "audit_log": 59,
+      "rate_limits": 28,
+      "leads": 14,
+      "product_dpp": 2,
+      "orders": 1,
+      "email_outbox": 9
+    },
+    "method": "Schema and all rows copied into a separate D1 database; row counts verified."
+  },
+  "limitations": [
+    "R2 is not enabled on this Cloudflare account, so an independent SQL dump file in object storage could not yet be created.",
+    "Secret values are intentionally not exported; they must remain in Cloudflare secret storage and be re-entered if rebuilding in another account.",
+    "The D1 recovery database is in the same Cloudflare account; export it to an off-account encrypted location for disaster recovery."
+  ]
+}
