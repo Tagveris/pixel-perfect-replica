@@ -1,8 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ScanLine } from "lucide-react";
 
-import { PageHeader, Panel, StatusBadge, TableWrap, noindexHead } from "@/components/app/AppUI";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DEMO_PRODUCTS, DEMO_SCANS } from "@/lib/demo-data";
+import { PageHeader, Panel, noindexHead } from "@/components/app/AppUI";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/dashboard/scans")({
   head: () => noindexHead("Scan History — TAGVERIS Dashboard", "Verification scans of your products."),
@@ -14,35 +14,12 @@ function ScansPage() {
     <>
       <PageHeader title="Verification scan history" description="Every time a customer taps or scans one of your products." />
       <Panel>
-        <TableWrap>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Time</TableHead>
-                <TableHead>Product</TableHead>
-                <TableHead>Method</TableHead>
-                <TableHead>Location</TableHead>
-                <TableHead>Device</TableHead>
-                <TableHead>Result</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {DEMO_SCANS.map((s) => (
-                <TableRow key={s.id}>
-                  <TableCell className="whitespace-nowrap font-mono text-xs">{s.at}</TableCell>
-                  <TableCell>
-                    <p className="font-medium">{DEMO_PRODUCTS.find((p) => p.id === s.productId)?.name}</p>
-                    <p className="font-mono text-xs text-muted-foreground">{s.productId}</p>
-                  </TableCell>
-                  <TableCell>{s.method}</TableCell>
-                  <TableCell>{s.location}</TableCell>
-                  <TableCell>{s.device}</TableCell>
-                  <TableCell><StatusBadge status={s.result} /></TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableWrap>
+        <div className="flex flex-col items-center px-6 py-16 text-center">
+          <div className="grid h-14 w-14 place-items-center rounded-2xl bg-teal-soft text-teal-strong"><ScanLine className="h-7 w-7" /></div>
+          <h2 className="mt-5 text-lg font-semibold">Detailed scan history is not available yet</h2>
+          <p className="mt-2 max-w-md text-sm text-muted-foreground">Product verification events are recorded by TAGVERIS, and aggregate totals are shown on your overview. The account API does not yet expose the per-scan history needed for this table.</p>
+          <Button asChild variant="outline" className="mt-5"><Link to="/dashboard">Back to overview</Link></Button>
+        </div>
       </Panel>
     </>
   );
