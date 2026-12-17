@@ -60,6 +60,53 @@ def local_table_counts(sql_file: Path) -> dict[str, int]:
         }
 
 
+
+def local_schema_objects(sql_file: Path) -> list[tuple[str, str, str]]:
+    with sqlite3.connect(":memory:") as connection:
+        connection.executescript(sql_file.read_text(encoding="utf-8"))
+        rows = connection.execute(
+            "SELECT type, name, tbl_name FROM sqlite_schema "
+            "WHERE type IN ('table', 'index', 'view', 'trigger') "
+            "AND name NOT LIKE 'sqlite_%' AND name != '_cf_KV' "
+            "ORDER BY type, name, tbl_name"
+        ).fetchall()
+        return [(str(kind), str(name), str(table)) for kind, name, table in rows]
+
+
+def remote_schema_objects(
+    account_id: str, database_id: str, token: str
+) -> list[tuple[str, str, str]]:
+    url = f"{API_BASE}/accounts/{account_id}/d1/database/{database_id}/query"
+    result = api_request(
+        url,
+        token,
+        method="POST",
+        body={
+            "sql": "SELECT type, name, tbl_name FROM sqlite_schema "
+            "WHERE type IN ('table', 'index', 'view', 'trigger') "
+            "AND name NOT LIKE 'sqlite_%' AND name != '_cf_KV' "
+            "ORDER BY type, name, tbl_name"
+        },
+    )
+    if not isinstance(result, list) or not result or not result[0].get("success"):
+        raise RuntimeError("Could not read the restored D1 schema objects")
+    return [
+        (str(row["type"]), str(row["name"]), str(row["tbl_name"]))
+        for row in result[0].get("results", [])
+    ]
+
+
+def compare_schema_objects(
+    dump_objects: list[tuple[str, str, str]],
+    restored_objects: list[tuple[str, str, str]],
+) -> dict[str, object]:
+    dump_set = set(dump_objects)
+    restored_set = set(restored_objects)
+    return {
+        "missing_schema_objects": [list(item) for item in sorted(dump_set - restored_set)],
+        "unexpected_schema_objects": [list(item) for item in sorted(restored_set - dump_set)],
+    }
+
 def remote_table_names(account_id: str, database_id: str, token: str) -> list[str]:
     url = f"{API_BASE}/accounts/{account_id}/d1/database/{database_id}/query"
     result = api_request(
@@ -100,7 +147,9 @@ def remote_table_counts(
     return counts
 
 def compare_table_counts(
-    dump_counts: dict[str, int], restored_counts: dict[str, int]
+    dump_counts: dict[str, int],
+    restored_counts: dict[str, int],
+    schema_comparison: dict[str, object] | None = None,
 ) -> dict[str, object]:
     missing = sorted(set(dump_counts) - set(restored_counts))
     extra = sorted(set(restored_counts) - set(dump_counts))
@@ -109,11 +158,17 @@ def compare_table_counts(
         for table in sorted(set(dump_counts) & set(restored_counts))
         if dump_counts[table] != restored_counts[table]
     }
+    schema = schema_comparison or {
+        "missing_schema_objects": [],
+        "unexpected_schema_objects": [],
+    }
+    schema_ok = not schema["missing_schema_objects"] and not schema["unexpected_schema_objects"]
     return {
         "missing_tables": missing,
         "unexpected_tables": extra,
         "row_count_mismatches": mismatches,
-        "verified": not missing and not extra and not mismatches,
+        **schema,
+        "verified": not missing and not extra and not mismatches and schema_ok,
     }
 
 
@@ -146,6 +201,10 @@ def main() -> int:
         )
 
     local_counts = local_table_counts(args.sql_file)
+    schema_comparison = compare_schema_objects(
+        local_schema_objects(args.sql_file),
+        remote_schema_objects(account_id, args.database_id, token),
+    )
     remote_names = remote_table_names(account_id, args.database_id, token)
     # Query only tables that exist in the restored database. Querying the
     # union would fail before the report could identify missing/extra tables.
@@ -153,7 +212,7 @@ def main() -> int:
         account_id, args.database_id, token, sorted(remote_names)
     )
 
-    comparison = compare_table_counts(local_counts, remote_counts)
+    comparison = compare_table_counts(local_counts, remote_counts, schema_comparison)
 
     report = {
         "database": name,
