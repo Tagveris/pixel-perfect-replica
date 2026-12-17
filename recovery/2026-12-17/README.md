@@ -107,7 +107,7 @@ After explicit owner authorization:
 ### CI added
 
 - Added `.github/workflows/ci.yml` to run locked Bun dependency install, ESLint, Vitest and a production Vite build on pushes to `main`, pull requests and manual dispatch.
-- Workflow is registered and active in GitHub. No workflow run was visible immediately after creation, so no passing CI result is claimed yet.
+- Workflow is registered and active in GitHub. Run `50100827496` completed successfully: locked Bun install, all Vitest tests, and production build passed. The lint step is intentionally not in CI yet: the repository currently has about 1,207 Prettier formatting violations (including recovery snapshots) and 11 React Fast Refresh warnings. These are style warnings/violations, not a clean lint result; reformatting the entire Lovable-managed project and historical snapshots was not done.
 
 ### Security findings requiring controlled remediation
 
