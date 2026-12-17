@@ -23,6 +23,41 @@ This is an isolated Cloudflare Worker + Workflow for scheduled exports of the pr
 6. First deploy against an isolated test D1 database and verify the SQL dump, manifest, checksum, retention behavior, and restore procedure.
 7. Do not enable the production schedule until a restore into a separate recovery D1 database has been completed and verified.
 
+
+## Restore drill (manual, isolated database only)
+
+Do not run this against `tagveris-db` or any database bound to a production Worker. Create a separate D1 database named `tagveris-recovery-drill` first and verify its database ID in the Cloudflare dashboard.
+
+1. List backup objects and choose a SQL object (not its `.manifest.json`) under `d1/<production-database-id>/`.
+2. Download it from the private EU bucket:
+
+   ```sh
+   npx wrangler r2 object get tagveris-recovery-archive/<SQL_OBJECT_KEY> --remote --jurisdiction eu --file=./tagveris-restore-drill.sql
+   ```
+
+3. Inspect the matching manifest and confirm the database ID, timestamp, byte size, and SHA-256. Verify the local file hash matches the manifest before importing:
+
+   ```sh
+   sha256sum ./tagveris-restore-drill.sql
+   ```
+
+4. Restore only into the isolated recovery database:
+
+   ```sh
+   npx wrangler d1 execute tagveris-recovery-drill --remote --file=./tagveris-restore-drill.sql
+   ```
+
+5. Verify that the expected application tables exist:
+
+   ```sh
+   npx wrangler d1 execute tagveris-recovery-drill --remote --command "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name;"
+   ```
+
+6. For every application table, compare the restored `COUNT(*)` with the count obtained by loading the same SQL dump into a temporary local SQLite database. Record the SQL dump hash, manifest bookmark, table list, per-table counts, restore date, and operator in the recovery drill record. Investigate every mismatch before declaring the drill successful.
+7. Keep the recovery database isolated and delete it only after the drill has been reviewed and the evidence retained. Never point production Worker bindings at it.
+
+The repository does not yet automate the isolated restore or compare table counts. Until a drill has actually been completed and recorded, the backup system is not considered production-ready.
+
 ## Local checks
 
 From the repository root:
