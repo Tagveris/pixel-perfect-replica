@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-17T13:19:26Z",
+  "worker": "tagveris-app",
+  "deployment_id": "87a3808c106245ef80fd8563ced5bf5f",
+  "version_id": "87a3808c-1062-45ef-80fd-8563ced5bf5f",
+  "rollout": "100%",
+  "bindings_verified": [
+    "API -> tagveris-api",
+    "DB -> production D1 5a538838-50fb-4697-8313-e6b0290ac320",
+    "SITE -> pixel-perfect-replica"
+  ],
+  "source_file": "recovery/2026-12-17/proposed-tagveris-app.js",
+  "source_sha256_note": "GitHub blob SHA is available in repository history; no runtime secret values included."
+}
