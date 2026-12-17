@@ -36,3 +36,13 @@
 - The D1 recovery copy and R2 archive are in the same Cloudflare account. They protect against many application/database mistakes, but not a full account loss or account suspension. Keep an additional encrypted export outside Cloudflare (for example, in a separate storage provider or offline backup).
 - Configure a scheduled daily encrypted D1 SQL export to the R2 bucket, with retention (e.g. 30 daily, 12 monthly), alerts on failures and a periodic restore drill. This schedule is not configured yet.
 - Secret values are not exported. Store them in a separate password manager and rotate any credentials that have ever been exposed.
+
+
+## Follow-up production checks — 2026-12-17
+
+- Rechecked the production and recovery D1 databases: all 14 application tables match row-for-row; no mismatches.
+- Read-only integrity checks found no orphan products, orphan manufacturer users, orphan verification references, or duplicate non-null public product codes.
+- Production email outbox currently contains four queued messages and one failed welcome message. The failed message records HTTP 403 from Resend. The API implementation currently makes a single send attempt and records the result; it does not retry queued/failed messages.
+- DNS records for the Resend sending subdomain are present (CNAME routing records and the Resend DKIM TXT record). This does not prove that the Resend API key is valid or that the sending domain is verified in the Resend account. Do not retry or replay the queued messages until the 403 cause is confirmed; otherwise the same failure may recur or messages may be duplicated.
+- The API Worker has an EMAIL_API_KEY secret binding and a Cloudflare Email binding. Secret values were not read. The current archived sendMail implementation calls the Resend HTTP API; it does not use the Cloudflare Email binding.
+- No production code, DNS, customer records, or queued messages were changed during these checks.
