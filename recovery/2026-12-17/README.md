@@ -71,3 +71,19 @@ The deployed API source was compared with the archived source. The following iss
 These are source-level findings, not claims that a production patch has been deployed. The API Worker currently has secret bindings and a D1 binding; a production upload must preserve all existing bindings and secrets. No production API deployment was attempted during this audit to avoid accidentally dropping credentials or breaking authentication/email. Billing was not inspected or changed.
 
 The outbox has old queued records from 2026-12-11 and one failed HTTP 403 record; later messages on 2026-12-11, 2026-12-15 and 2026-12-16 show successful sends. Do not replay old queued messages automatically.
+
+## Production cleanup and hardened API candidate
+
+After the owner explicitly authorized removal of test data, the production D1 database was cleaned:
+
+- Deleted all 7 test/demo manufacturer accounts and their linked users, sessions, products, tags, and related audit/DPP records.
+- Removed 3 explicitly test-only contact leads.
+- Preserved the 11 remaining leads, the single order, and all 4 successfully sent email-outbox records.
+- Deleted 4 queued and 1 failed email-outbox records; no email was resent.
+- Verified current production counts: 0 manufacturers, 0 users, 0 sessions, 0 products, 0 tags, 14 verification history rows, 11 leads, 1 order, and 4 sent email records.
+
+The source-level hardening candidate is saved separately as `tagveris-api-hardened-candidate.js`. It includes fail-closed rate limiting, HTML escaping and throttling for contact notifications, accurate delivery failure responses, propagation of email error status, and removal of `secret_hash` from tag create/revoke responses.
+
+**Not deployed:** the API Worker upload was deliberately not attempted because the connected deployment interface did not provide a verified way to preserve all existing secret bindings. Do not treat the candidate as production code until it has been tested and deployed with the full binding configuration preserved.
+
+**Recovery database warning:** the separate recovery D1 database still contains the pre-cleanup snapshot (7 manufacturers, 7 users, 2 products, 3 tags, 9 email records). The attempted automated resynchronization was blocked, so this recovery database is currently stale and must not be used to restore production without first reconciling it to the cleaned production database.
