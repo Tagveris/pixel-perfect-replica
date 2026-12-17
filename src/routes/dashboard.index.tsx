@@ -1,105 +1,75 @@
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, BadgeCheck, Package, PlusCircle, ScanLine, Tags } from "lucide-react";
+import { BadgeCheck, Package, PlusCircle, ScanLine, Tags } from "lucide-react";
 
-import { MiniBars, PageHeader, Panel, ProductThumb, StatCard, StatusBadge, noindexHead } from "@/components/app/AppUI";
+import { PageHeader, Panel, ProductThumb, StatCard, StatusBadge, noindexHead } from "@/components/app/AppUI";
 import { Button } from "@/components/ui/button";
-import { DEMO_PRODUCTS, DEMO_SCANS, DEMO_SCAN_TREND, DEMO_TAGS } from "@/lib/demo-data";
+import { apiRequest } from "@/lib/api";
 
 export const Route = createFileRoute("/dashboard/")({
   head: () => noindexHead("Overview — TAGVERIS Dashboard", "Overview of products, tags and verification activity."),
   component: DashboardOverview,
 });
 
+type Product = { id: string; public_code: string; name: string; status: string };
+type Stats = { products: number; active_products: number; tags: number; verifications: number };
+
 function DashboardOverview() {
-  const totalScans = DEMO_SCAN_TREND.reduce((a, b) => a + b, 0);
-  const verified = DEMO_SCANS.filter((s) => s.result === "verified").length;
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      apiRequest<{ stats: Stats }>("/api/stats"),
+      apiRequest<{ products: Product[] }>("/api/products"),
+    ]).then(([statsResponse, productsResponse]) => {
+      if (cancelled) return;
+      setStats(statsResponse.stats);
+      setProducts(productsResponse.products || []);
+    }).catch((err: unknown) => {
+      if (!cancelled) setError(err instanceof Error ? err.message : "Could not load dashboard data.");
+    });
+    return () => { cancelled = true; };
+  }, []);
+
   return (
     <>
       <PageHeader
-        title="Good morning, Inês"
-        description="Here's what's happening with your products."
-        actions={
-          <Button asChild>
-            <Link to="/dashboard/products/new">
-              <PlusCircle /> Add product
-            </Link>
-          </Button>
-        }
+        title="Manufacturer overview"
+        description="Live overview of your products and verification activity."
+        actions={<Button asChild><Link to="/dashboard/products/new"><PlusCircle /> Add product</Link></Button>}
       />
 
+      {error && <p role="alert" className="mb-5 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}</p>}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Registered products" value={String(DEMO_PRODUCTS.length)} delta="+2 this month" icon={Package} />
-        <StatCard label="Assigned tags" value={String(DEMO_TAGS.filter((t) => t.status === "assigned").length)} delta={`${DEMO_TAGS.filter((t) => t.status === "unassigned").length} available`} icon={Tags} />
-        <StatCard label="Scans (14 days)" value={String(totalScans)} delta="+18% vs previous" icon={ScanLine} />
-        <StatCard label="Verified scans" value={`${Math.round((verified / DEMO_SCANS.length) * 100)}%`} icon={BadgeCheck} />
+        <StatCard label="Registered products" value={stats ? String(stats.products) : "—"} icon={Package} />
+        <StatCard label="Active products" value={stats ? String(stats.active_products) : "—"} icon={BadgeCheck} />
+        <StatCard label="Assigned tags" value={stats ? String(stats.tags) : "—"} icon={Tags} />
+        <StatCard label="Verification scans" value={stats ? String(stats.verifications) : "—"} icon={ScanLine} />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-        <Panel title="Verification scans — last 14 days">
-          <div className="p-5">
-            <MiniBars values={DEMO_SCAN_TREND} label="Scans per day over the last 14 days" />
-            <div className="mt-3 flex justify-between font-mono text-[10px] text-muted-foreground">
-              <span>7 Nov</span>
-              <span>Today</span>
-            </div>
-          </div>
-        </Panel>
-
-        <Panel
-          title="Recent scans"
-          action={
-            <Link to="/dashboard/scans" className="text-xs font-medium text-teal-strong hover:underline">
-              View all
-            </Link>
-          }
-        >
+      <Panel className="mt-6" title="Your products" action={<Link to="/dashboard/products" className="text-xs font-medium text-teal-strong hover:underline">View all</Link>}>
+        {products.length ? (
           <ul className="divide-y">
-            {DEMO_SCANS.slice(0, 5).map((s) => {
-              const p = DEMO_PRODUCTS.find((x) => x.id === s.productId);
-              return (
-                <li key={s.id} className="flex items-center justify-between gap-3 px-5 py-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{p?.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {s.location} · {s.method} · {s.at.slice(11)}
-                    </p>
+            {products.slice(0, 6).map((product) => (
+              <li key={product.id}>
+                <Link to="/dashboard/products/$productId" params={{ productId: product.id }} className="flex items-center gap-4 px-5 py-3 hover:bg-muted/50">
+                  <ProductThumb />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{product.name}</p>
+                    <p className="font-mono text-xs text-muted-foreground">{product.public_code}</p>
                   </div>
-                  <StatusBadge status={s.result} />
-                </li>
-              );
-            })}
+                  <StatusBadge status={product.status === "revoked" ? "inactive" : product.status} />
+                </Link>
+              </li>
+            ))}
           </ul>
-        </Panel>
-      </div>
-
-      <Panel
-        className="mt-6"
-        title="Top products"
-        action={
-          <Link to="/dashboard/products" className="inline-flex items-center gap-1 text-xs font-medium text-teal-strong hover:underline">
-            All products <ArrowRight className="h-3 w-3" />
-          </Link>
-        }
-      >
-        <ul className="divide-y">
-          {[...DEMO_PRODUCTS].sort((a, b) => b.scans - a.scans).slice(0, 4).map((p) => (
-            <li key={p.id}>
-              <Link
-                to="/dashboard/products/$productId"
-                params={{ productId: p.id }}
-                className="flex items-center gap-4 px-5 py-3 hover:bg-muted/50"
-              >
-                <ProductThumb />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{p.name}</p>
-                  <p className="font-mono text-xs text-muted-foreground">{p.id}</p>
-                </div>
-                <span className="hidden font-mono text-sm sm:block">{p.scans} scans</span>
-                <StatusBadge status={p.status} />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        ) : (
+          <div className="p-8 text-center text-sm text-muted-foreground">{stats ? "No products yet. Add your first product to get started." : "Loading your products…"}</div>
+        )}
       </Panel>
     </>
   );
