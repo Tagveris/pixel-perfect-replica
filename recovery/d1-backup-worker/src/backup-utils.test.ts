@@ -94,7 +94,7 @@ describe("D1 backup helpers", () => {
   });
 
   it("formats SHA-256 bytes as lowercase hexadecimal", () => {
-    expect(toHex(new Uint8Array([0, 15, 255]).buffer)).toBe("000fff");
+    expect(toHex(new Uint8Array([0, 15, 255]))).toBe("000fff");
   });
 
   it("accepts retention between 30 and 365 days only", () => {
