@@ -253,14 +253,24 @@ async function sendMail(env, db, msg) {
   let status = 'queued';
   let error = null;
   const key = String(env.EMAIL_API_KEY || '').trim();
-  if (key && to) {
+  if (!key) { status = 'failed'; error = 'EMAIL_API_KEY is not configured'; }
+  else if (!to) { status = 'failed'; error = 'Missing recipient'; }
+  else {
     try {
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
         body: JSON.stringify({ from: from, to: [to], subject: msg.subject, html: msg.html, text: msg.text, reply_to: 'sales@tagveris.com' }),
       });
-      if (res.ok) { status = 'sent'; } else { status = 'failed'; error = 'HTTP ' + res.status; }
+      if (res.ok) {
+        status = 'sent';
+      } else {
+        status = 'failed';
+        let provider = {};
+        try { provider = await res.json(); } catch {}
+        const detail = [provider.name, provider.message].filter(Boolean).join(': ').replace(/[\\r\\n\\t]+/g, ' ').slice(0, 240);
+        error = ('HTTP ' + res.status + (detail ? ' — ' + detail : '')).slice(0, 300);
+      }
     } catch (e) { status = 'failed'; error = String((e && e.message) || e).slice(0, 200); }
   }
   try {
