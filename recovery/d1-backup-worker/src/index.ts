@@ -9,6 +9,7 @@ import {
   makeBackupKey,
   MAX_BACKUP_BYTES,
   parseRetentionDays,
+  readBoundedStream,
   readCloudflareResult,
   toHex,
   type CloudflareApiResponse,
@@ -90,11 +91,8 @@ async function saveAndVerifyBackup(
     throw new Error(`D1 export exceeds the configured ${MAX_BACKUP_BYTES}-byte safety limit`);
   }
 
-  const bytes = await download.arrayBuffer();
+  const bytes = await readBoundedStream(download.body, MAX_BACKUP_BYTES);
   if (bytes.byteLength === 0) throw new Error("D1 export was empty");
-  if (bytes.byteLength > MAX_BACKUP_BYTES) {
-    throw new Error(`D1 export exceeds the configured ${MAX_BACKUP_BYTES}-byte safety limit`);
-  }
 
   const createdAt = new Date().toISOString();
   const objectKey = makeBackupKey(env.DATABASE_ID, filename, createdAt);
