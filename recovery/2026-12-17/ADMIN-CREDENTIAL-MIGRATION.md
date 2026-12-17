@@ -44,3 +44,13 @@ Store the output directly in the Cloudflare Worker secret settings. Clear your t
 7. Only then schedule production rollout with a rollback version ready.
 
 Do not deploy the candidate directly to production until the existing secret format and every deployed binding have been accounted for.
+
+## Isolated preview build configuration
+
+The Cloudflare Workers Builds configuration for this security branch uploads versions only to the Wrangler `preview` environment. Its deploy command is:
+
+```sh
+npx wrangler versions upload --config .output/server/wrangler.json --env preview
+```
+
+The explicit generated config path avoids Nitro's redirected-config limitation when the source Wrangler file contains `env.preview`. The explicit `--env preview` keeps the preview Worker and its separate `tagveris-preview-db` binding selected. `versions upload` uploads a version; it does not promote that version to live traffic. Verify the Cloudflare build logs and target Worker name before any later deployment action.
