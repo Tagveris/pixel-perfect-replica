@@ -113,9 +113,24 @@ async function saveAndVerifyBackup(
     const readBack = await env.BACKUP_BUCKET.get(objectKey);
     if (!readBack) throw new Error("Uploaded backup could not be read back");
 
-    const readBackBytes = await readBack.arrayBuffer();
-    const readBackDigest = toHex(await crypto.subtle.digest("SHA-256", readBackBytes));
-    if (readBackDigest !== digest || readBackBytes.byteLength !== bytes.byteLength) {
+    const reader = readBack.body.getReader();
+    const original = new Uint8Array(bytes);
+    let offset = 0;
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      const expected = original.subarray(offset, offset + chunk.value.byteLength);
+      if (expected.byteLength !== chunk.value.byteLength) {
+        throw new Error("R2 backup checksum verification failed");
+      }
+      for (let index = 0; index < chunk.value.byteLength; index += 1) {
+        if (chunk.value[index] !== expected[index]) {
+          throw new Error("R2 backup checksum verification failed");
+        }
+      }
+      offset += chunk.value.byteLength;
+    }
+    if (offset !== original.byteLength) {
       throw new Error("R2 backup checksum verification failed");
     }
 
