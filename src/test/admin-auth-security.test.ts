@@ -1,5 +1,5 @@
-// @vitest-environment node
-import { beforeAll, describe, expect, it } from "vitest";
+import { webcrypto } from "node:crypto";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   adminSessionSecret,
   adminToken,
@@ -13,6 +13,7 @@ const sessionSecret = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef012
 let validHash: string;
 
 beforeAll(async () => {
+  vi.stubGlobal("crypto", webcrypto as unknown as Crypto);
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits(
     { name: "PBKDF2", salt: Uint8Array.from(salt.match(/../g)!, (part) => parseInt(part, 16)), iterations: 600000, hash: "SHA-256" },
