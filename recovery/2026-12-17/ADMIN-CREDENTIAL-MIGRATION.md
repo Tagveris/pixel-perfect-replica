@@ -14,29 +14,24 @@ Legacy plaintext, unsalted SHA-256, low-iteration hashes, and bcrypt strings are
 
 ## Generate values locally
 
-On a trusted local machine with Node.js, run the following in a private terminal. Do not paste the password into a shell command or terminal history. The script prompts without echoing input and prints only the values to configure as Worker secrets.
+On a trusted local machine with Python 3, save and run this script. The password is entered with echo disabled; the script prints only the salt and derived hash. Do not paste the password into a shell command, terminal history, chat, or repository.
 
-```js
-// Save as generate-admin-verifier.mjs and run: node generate-admin-verifier.mjs
-import { createInterface } from "node:readline";
-import { stdin, stdout } from "node:process";
-import { randomBytes, pbkdf2Sync } from "node:crypto";
+```python
+import getpass
+import hashlib
+import secrets
 
-const rl = createInterface({ input: stdin, output: stdout });
-const password = await new Promise((resolve) => {
-  stdout.write("New admin password (input may be visible in this basic prompt): ");
-  rl.question("", resolve);
-});
-rl.close();
+password = getpass.getpass("New admin password: ")
+if len(password) < 16:
+    raise SystemExit("Use at least 16 characters.")
 
-if (password.length < 16) throw new Error("Use at least 16 characters.");
-const salt = randomBytes(32).toString("hex");
-const hash = pbkdf2Sync(password, Buffer.from(salt, "hex"), 600000, 32, "sha256").toString("hex");
-console.log("ADMIN_PW_SALT=" + salt);
-console.log("ADMIN_PW_HASH=" + hash);
+salt = secrets.token_bytes(32)
+derived = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 600_000, dklen=32)
+print("ADMIN_PW_SALT=" + salt.hex())
+print("ADMIN_PW_HASH=" + derived.hex())
 ```
 
-For truly non-echoed input, use a password manager's secure local script runner or a terminal with a no-echo prompt; do not use the basic prompt above for a sensitive production password.
+Store the output directly in the Cloudflare Worker secret settings. Clear your terminal when finished.
 
 ## Rollout checklist
 
