@@ -100,6 +100,24 @@ def remote_table_counts(
     return counts
 
 
+def compare_table_counts(
+    dump_counts: dict[str, int], restored_counts: dict[str, int]
+) -> dict[str, object]:
+    missing = sorted(set(dump_counts) - set(restored_counts))
+    extra = sorted(set(restored_counts) - set(dump_counts))
+    mismatches = {
+        table: {"dump": dump_counts[table], "restored": restored_counts[table]}
+        for table in sorted(set(dump_counts) & set(restored_counts))
+        if dump_counts[table] != restored_counts[table]
+    }
+    return {
+        "missing_tables": missing,
+        "unexpected_tables": extra,
+        "row_count_mismatches": mismatches,
+        "verified": not missing and not extra and not mismatches,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sql-file", required=True, type=Path)
@@ -136,13 +154,7 @@ def main() -> int:
         account_id, args.database_id, token, sorted(remote_names)
     )
 
-    missing = sorted(set(local_counts) - set(remote_counts))
-    extra = sorted(set(remote_counts) - set(local_counts))
-    mismatches = {
-        table: {"dump": local_counts[table], "restored": remote_counts[table]}
-        for table in sorted(set(local_counts) & set(remote_counts))
-        if local_counts[table] != remote_counts[table]
-    }
+    comparison = compare_table_counts(local_counts, remote_counts)
 
     report = {
         "database": name,
@@ -150,10 +162,7 @@ def main() -> int:
         "jurisdiction": jurisdiction,
         "tables_in_dump": len(local_counts),
         "tables_in_restore": len(remote_counts),
-        "missing_tables": missing,
-        "unexpected_tables": extra,
-        "row_count_mismatches": mismatches,
-        "verified": not missing and not extra and not mismatches,
+        **comparison,
     }
     print(json.dumps(report, indent=2))
     return 0 if report["verified"] else 1
