@@ -84,3 +84,46 @@ After explicit owner authorization:
 - No backup Worker or Cron schedule exists among the six Workers currently in the account.
 - Long-term portable backups are therefore not yet configured. Cloudflare documents a D1 export-to-R2 Workflow pattern; implementing it requires a dedicated, narrowly scoped D1 export API token stored as a Worker secret. Do not copy production data or deploy the workflow until that credential and the backup/retention policy are explicitly approved.
 - D1 export can temporarily block database requests while the export is running; schedule it during a quiet period and monitor completion.
+
+
+## Production security and readiness audit — 2026-12-17
+
+### Confirmed platform state
+
+- Cloudflare zone `tagveris.com` is active on the Free Website plan. TLS mode is Full; Always Use HTTPS and Automatic HTTPS Rewrites are on; minimum TLS is 1.2; TLS 1.3 is on; 0-RTT is off.
+- Cloudflare `security_header` is enabled with HSTS max-age 15,768,000 seconds (180 days), `include_subdomains=true`, `preload=false`, and `nosniff=true`.
+- Browser Check is on; security level is Medium. Zone WAF is off and no managed WAF entrypoint or rate-limiting ruleset is configured. Bot Fight Mode settings are not exposed by the current plan/API.
+- Cloudflare detected-issues endpoint returned zero active issues for both `tagveris-api` and `tagveris-app`.
+- Last-24-hour app telemetry: 317 responses 200, 1,038 responses 404, 35 responses 308, 13 responses 304, 10 responses 406, 6 status-0 cancellations, 4 responses 302, and 1 response 307. Sampled 404s were common internet probes (`/.git/HEAD`, `/xmlrpc.php`, `/wp-admin/install.php`, etc.) plus missing `/favicon.ico`, Apple touch icons and `/.well-known/security.txt`; the probes returned 404.
+- Last-24-hour API telemetry: 4 responses 200, 9 responses 404, and 13 status-0 cancellations. No active Cloudflare detected issues were returned. No 5xx responses appeared in the telemetry aggregate.
+- Production D1 read-only integrity check: 0 users, 0 admin users in D1, 0 active sessions, 0 expired sessions, 0 unused auth tokens, 0 active/draft products, 0 active tags, 0 orphan tags, 0 orphan DPP rows, 0 queued/failed email rows, and 14 verifications in the last 30 days. The admin login therefore depends on Worker environment credentials, not a D1 admin user.
+
+### Confirmed launch blocker — frontend remains a demo
+
+- Repository instructions in `AGENTS.md` explicitly say authentication, verification, dashboard data and cart are not connected and must remain visibly marked as demo until they are connected.
+- `src/routes/login.tsx` only shows a toast; it does not call the API. `src/routes/register.tsx` does not send or store the form. `src/routes/verify.tsx` uses local demo IDs and `lookupDemoProduct`. Manufacturer and admin dashboards render fictional `demo-data.ts` records.
+- The backend API exists separately, but this frontend does not yet provide a live manufacturer workflow. Do not describe TAGVERIS as fully production-ready for real customer accounts/product verification until this is integrated and end-to-end tested.
+
+### CI added
+
+- Added `.github/workflows/ci.yml` to run locked Bun dependency install, ESLint, Vitest and a production Vite build on pushes to `main`, pull requests and manual dispatch.
+- Workflow is registered and active in GitHub. No workflow run was visible immediately after creation, so no passing CI result is claimed yet.
+
+### Security findings requiring controlled remediation
+
+- The deployed API source snapshot contains legacy administrator password verification fallbacks: it tries multiple PBKDF2 iteration counts, unsalted SHA-256, SHA-256 variants, and finally direct plaintext comparison. This is a high-priority security finding. Do not simply remove fallbacks or deploy a replacement until the current admin credential format is confirmed and rotated; otherwise administrator access may be locked out. Migrate to one explicit PBKDF2 format (or stronger supported KDF) and verify a new admin login in a staging environment before rollout.
+- The deployed API snapshot's D1-backed `rateLimit` fails open on database errors (`catch { return true; }`). The hardened candidate changes this to fail closed. Candidate still requires a staging test and a deployment method that preserves all existing secret/resource bindings.
+- The hardened candidate removes `secret_hash` from tag-create/revoke responses, escapes contact-email HTML and rate-limits contact notifications; candidate is not deployed.
+- Worker API script settings and secret values are not readable through the current connection. A Worker upload without preserving secret bindings risks breaking mail, AI, D1 or other services. No API Worker deployment was performed during this audit.
+- Zone WAF/managed rules and edge rate limiting are not currently active/available in the checked configuration. Do not enable a challenge or aggressive rule without checking that legitimate API and manufacturer traffic remains functional.
+
+### Remaining release blockers
+
+1. Confirm and rotate the administrator credential to a single supported password-hash format; add MFA/Cloudflare Access for admin if compatible with the intended user experience.
+2. Test the hardened API in a staging Worker with non-production D1 and preserved test secrets; then deploy with all current bindings preserved and verify health, auth, mail and product endpoints.
+3. Connect the frontend login/register/session/reset, manufacturer dashboard, tag creation and public verification flows to the live API, keeping all demo fixtures out of production views; add end-to-end tests.
+4. Add and verify a monitored security contact before publishing `.well-known/security.txt`; add the expected favicon/Apple touch icon assets to eliminate benign 404s.
+5. Implement scheduled D1 export to private EU R2 using a narrowly scoped export token, retention policy and a tested restore procedure. D1 Time Travel alone is not a portable backup.
+6. Review plan enforcement and payment integration separately before enabling paid features; no billing or plan settings were changed.
+
+No production data, Worker secrets, billing settings, nameservers, or deployed Worker code were changed during this audit.
