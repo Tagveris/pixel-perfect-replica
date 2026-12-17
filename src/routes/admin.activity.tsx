@@ -1,70 +1,49 @@
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PageHeader, Panel, StatusBadge, TableWrap, noindexHead } from "@/components/app/AppUI";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DEMO_MANUFACTURER, DEMO_SCANS } from "@/lib/demo-data";
+import { apiRequest } from "@/lib/api";
 
 export const Route = createFileRoute("/admin/activity")({
   head: () => noindexHead("Verification Activity — TAGVERIS Admin", "Platform-wide verification scans."),
   component: AdminActivity,
 });
 
-const COUNTRIES = [
-  { c: "Germany", v: 31 },
-  { c: "Portugal", v: 22 },
-  { c: "France", v: 17 },
-  { c: "Italy", v: 12 },
-  { c: "Netherlands", v: 10 },
-  { c: "Other", v: 8 },
-];
+type Verification = { id: string; created_at: string; public_code: string | null; product_name: string | null; country: string | null; region: string | null; city: string | null; result: string };
 
 function AdminActivity() {
+  const [rows, setRows] = useState<Verification[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    apiRequest<{ verifications: Verification[] }>("/api/admin/verifications")
+      .then((result) => setRows(result.verifications || []))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load verification activity."));
+  }, []);
+
   return (
     <>
-      <PageHeader title="Verification activity" description="Scans across all manufacturers." />
-      <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-        <Panel title="Latest scans">
-          <TableWrap>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Time</TableHead>
-                  <TableHead>Product ID</TableHead>
-                  <TableHead>Manufacturer</TableHead>
-                  <TableHead>Location</TableHead>
-                  <TableHead>Result</TableHead>
+      <PageHeader title="Verification activity" description="Latest live verification checks across all manufacturers." />
+      {error && <p role="alert" className="mb-5 text-sm text-destructive">{error}</p>}
+      <Panel>
+        <TableWrap>
+          <Table>
+            <TableHeader><TableRow><TableHead>Time</TableHead><TableHead>Product</TableHead><TableHead>Location</TableHead><TableHead>Result</TableHead></TableRow></TableHeader>
+            <TableBody>
+              {rows.map((scan) => (
+                <TableRow key={scan.id}>
+                  <TableCell className="whitespace-nowrap font-mono text-xs">{scan.created_at}</TableCell>
+                  <TableCell><p className="font-medium">{scan.product_name || "Unknown product"}</p><p className="font-mono text-xs text-muted-foreground">{scan.public_code || "—"}</p></TableCell>
+                  <TableCell>{[scan.city, scan.region, scan.country].filter(Boolean).join(", ") || "Unknown"}</TableCell>
+                  <TableCell><StatusBadge status={scan.result} /></TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {DEMO_SCANS.map((s) => (
-                  <TableRow key={s.id}>
-                    <TableCell className="whitespace-nowrap font-mono text-xs">{s.at}</TableCell>
-                    <TableCell className="font-mono text-xs">{s.productId}</TableCell>
-                    <TableCell>{DEMO_MANUFACTURER.name}</TableCell>
-                    <TableCell>{s.location}</TableCell>
-                    <TableCell><StatusBadge status={s.result} /></TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableWrap>
-        </Panel>
-        <Panel title="Scans by country (%)">
-          <ul className="space-y-4 p-5">
-            {COUNTRIES.map((x) => (
-              <li key={x.c}>
-                <div className="flex justify-between text-sm">
-                  <span>{x.c}</span>
-                  <span className="font-mono">{x.v}%</span>
-                </div>
-                <div className="mt-1.5 h-2 rounded-full bg-muted">
-                  <div className="h-2 rounded-full bg-gradient-teal" style={{ width: `${x.v * 3}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      </div>
+              ))}
+              {!rows.length && <TableRow><TableCell colSpan={4} className="py-10 text-center text-muted-foreground">{error ? "Unable to load activity." : "Loading verification activity…"}</TableCell></TableRow>}
+            </TableBody>
+          </Table>
+        </TableWrap>
+      </Panel>
     </>
   );
 }
