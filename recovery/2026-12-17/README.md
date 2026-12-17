@@ -60,14 +60,27 @@ After explicit owner authorization:
 
 **Recovery database warning:** the separate recovery D1 database still contains the pre-cleanup snapshot (7 manufacturers, 7 users, 2 products, 3 tags, 9 email records). It is stale and must not be used to restore production without reconciliation.
 
-## tagveris.eu redirect setup — 2026-12-17
+## tagveris.eu redirect — 2026-12-17
 
-- Created the Cloudflare zone `tagveris.eu` in the same account. Zone ID: `0c34311219268dafd79d4ad54e140d42`. Current status: `pending`.
-- Cloudflare assigned nameservers: `fay.ns.cloudflare.com` and `santino.ns.cloudflare.com`. The current registrar is UAB Interneto Vizija; the zone reports the previous nameservers as `ns1.serveriai.lt`, `ns2.serveriai.lt`, `ns3.serveriai.lt`, `ns4.serveriai.lt`.
-- Added proxied originless A records for both `tagveris.eu` and `www.tagveris.eu` pointing to `192.0.2.1` (Cloudflare redirect placeholder).
-- Created and enabled a Cloudflare 301 redirect ruleset matching both .eu hostnames. It redirects to `https://tagveris.com`, preserving the requested path and query string.
-- This configuration is staged only: the .eu zone is pending because the registrar still delegates to the old nameservers. Live traffic is not redirected yet.
-- **Before changing nameservers:** inspect and copy every existing DNS record from the current DNS host, especially MX, SPF, DKIM, DMARC and any verification TXT records. The new Cloudflare zone currently has only the two redirect A records; switching nameservers now could interrupt email or other services.
-- Final activation requires changing the domain's nameservers at the registrar (Interneto Vizija) to the two Cloudflare nameservers above, but only after all existing non-web DNS records have been migrated. Registrar login is not available through this connection, so that last registrar-side change has not been made.
-- After nameserver activation, verify HTTPS certificates and test 301 responses for `/`, a nested path, and query strings on both `.eu` hostnames.
-- Canonical site remains `https://tagveris.com`. No billing settings were inspected or changed.
+- The owner configured the redirect in Interneto Vizija using **Nukreipti į puslapį**, target `https://tagveris.com/`, type **301**.
+- The owner tested the domain and confirmed that `tagveris.eu` redirects to `tagveris.com`. This is the active registrar-side redirect; no nameserver changes were needed.
+- The previously staged Cloudflare `tagveris.eu` zone remains `pending`, with a duplicate 301 rule and placeholder A records. It is not serving the live redirect because the registrar still uses its existing nameservers. Do not change nameservers or activate the staged Cloudflare zone while the Interneto Vizija redirect is working.
+- The Cloudflare zone can be cleaned up later after confirming no other planned use. No DNS records or nameservers were changed at Interneto Vizija through this connection.
+
+## Live checks — 2026-12-17
+
+- The deployed `tagveris-api` Worker is on version `7573addc-3378-4b9a-9c88-ac4ee85d38d5` (100% traffic); Worker logs are enabled and traces are disabled.
+- Cloudflare's detected-issues endpoint returned zero active issues for `tagveris-api`.
+- Last-24-hour telemetry included 4 HTTP 200 responses, 9 HTTP 404 responses and 13 canceled invocations. The 404s were requests for nonexistent `.env` and version-probe paths; they returned 404 and did not expose files. Most status-0 invocations were canceled automated probes; one was an internal session request.
+- A historical `reset email failed` log was traced to an older Worker version (`8c66d7ba-b4bd-4de9-bb0d-7a7d7fa3b446)), not the currently deployed version. Its error text is Cloudflare Email Sending's Free-plan restriction for unverified recipients. The currently deployed source calls Resend using the `EMAIL_API_KEY` secret; the secret value was not read. The current Worker version has not yet been verified with a new end-to-end customer email.
+- Production `email_outbox` currently contains 3 sent `contact_notify` messages and 1 sent `password_reset` message; no queued or failed rows remain. No email was sent or replayed during these checks.
+- The hardened API candidate remains separate and undeployed.
+
+## Backup status — 2026-12-17
+
+- Production D1 `tagveris-db` is a production database with 14 tables, approximately 192 KiB, running in Western Europe. A current D1 Time Travel bookmark is available.
+- D1 Time Travel is built in and does not require a separate scheduled backup job. Its retention window depends on the Cloudflare Workers plan; do not assume a particular duration without checking the plan.
+- The private EU R2 bucket `tagveris-recovery-archive` still contains zero objects.
+- No backup Worker or Cron schedule exists among the six Workers currently in the account.
+- Long-term portable backups are therefore not yet configured. Cloudflare documents a D1 export-to-R2 Workflow pattern; implementing it requires a dedicated, narrowly scoped D1 export API token stored as a Worker secret. Do not copy production data or deploy the workflow until that credential and the backup/retention policy are explicitly approved.
+- D1 export can temporarily block database requests while the export is running; schedule it during a quiet period and monitor completion.
