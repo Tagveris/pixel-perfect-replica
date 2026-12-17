@@ -112,7 +112,7 @@ async function saveAndVerifyBackup(
     if (!readBack) throw new Error("Uploaded backup could not be read back");
 
     const reader = readBack.body.getReader();
-    const original = new Uint8Array(bytes);
+    const original = bytes;
     let offset = 0;
     while (true) {
       const chunk = await reader.read();
