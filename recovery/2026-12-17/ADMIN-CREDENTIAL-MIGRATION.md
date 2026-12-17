@@ -38,7 +38,7 @@ Store the output directly in the Cloudflare Worker secret settings. Clear your t
 1. Generate a unique password and verifier locally.
 2. Configure `ADMIN_PW_SALT` and `ADMIN_PW_HASH` as encrypted Worker secrets on a staging Worker.
 3. Confirm valid login succeeds and incorrect passwords fail; verify admin routes require a valid session.
-4. Configure a separate high-entropy `ADMIN_SESSION_SECRET` (also as a Worker secret) so session signing is not coupled to password rotation.
+4. Generate a separate 32-byte random session-signing secret locally (for example `python -c 'import secrets; print(secrets.token_hex(32))'`) and configure it as the encrypted `ADMIN_SESSION_SECRET` Worker secret. The candidate rejects missing or malformed values and never falls back to `ADMIN_PW_HASH`.
 5. Deploy the reviewed candidate to staging with all existing D1, KV, AI, email and other bindings preserved.
 6. Run end-to-end auth, rate-limit, product, tag and email smoke tests.
 7. Only then schedule production rollout with a rollback version ready.
