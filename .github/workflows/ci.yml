@@ -37,5 +37,8 @@ jobs:
       - name: Validate restore verifier syntax
         run: python3 -m py_compile recovery/d1-backup-worker/scripts/verify_restore.py
 
+      - name: Test restore verifier
+        run: python3 -m unittest discover -s recovery/d1-backup-worker/scripts -p 'test_*.py'
+
       - name: Validate backup Worker bundle (dry run)
         run: npx wrangler@4.175.0 deploy --dry-run --config recovery/d1-backup-worker/wrangler.jsonc
