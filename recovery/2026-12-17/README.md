@@ -82,7 +82,7 @@ After the owner explicitly authorized removal of test data, the production D1 da
 - Deleted 4 queued and 1 failed email-outbox records; no email was resent.
 - Verified current production counts: 0 manufacturers, 0 users, 0 sessions, 0 products, 0 tags, 14 verification history rows, 11 leads, 1 order, and 4 sent email records.
 
-The source-level hardening candidate is saved separately as `tagveris-api-hardened-candidate.js`. It includes fail-closed rate limiting, HTML escaping and throttling for contact notifications, accurate delivery failure responses, propagation of email error status, and removal of `secret_hash` from tag create/revoke responses.
+The source-level hardening candidate is saved separately as `tagveris-api-hardened-candidate.js` (latest candidate commit: `6278624b6cdf72db54b89843f47cb7e66e448a99`). It includes fail-closed rate limiting, HTML escaping and throttling for contact notifications, accurate delivery failure responses, bounded Resend error name/message diagnostics, explicit failure when the API key or recipient is missing, propagation of email error status, and removal of `secret_hash` from tag create/revoke responses.
 
 **Not deployed:** the API Worker upload was deliberately not attempted because the connected deployment interface did not provide a verified way to preserve all existing secret bindings. Do not treat the candidate as production code until it has been tested and deployed with the full binding configuration preserved.
 
