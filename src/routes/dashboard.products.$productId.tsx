@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ExternalLink, Plus, Ban } from "lucide-react";
 import { toast } from "sonner";
@@ -40,7 +40,7 @@ export function ProductDetailPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function load() {
+  const load = useCallback(async () => {
     try {
       const result = await apiRequest<Detail>(`/api/products/${encodeURIComponent(productId)}`);
       setDetail(result);
@@ -48,9 +48,9 @@ export function ProductDetailPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load product.");
     }
-  }
+  }, [productId]);
 
-  useEffect(() => { void load(); }, [productId]);
+  useEffect(() => { void load(); }, [load]);
 
   async function addTag() {
     if (!detail) return;
