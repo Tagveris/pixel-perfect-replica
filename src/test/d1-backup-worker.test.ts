@@ -4,11 +4,51 @@ import {
   getReadyExport,
   makeBackupKey,
   parseRetentionDays,
+  readBoundedStream,
   readCloudflareResult,
   toHex,
 } from "../../recovery/d1-backup-worker/src/backup-utils";
 
 describe("D1 backup helpers", () => {
+  it("reads a stream within the configured byte limit", async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1, 2]));
+        controller.enqueue(new Uint8Array([3, 4]));
+        controller.close();
+      },
+    });
+
+    expect(Array.from(await readBoundedStream(body, 4))).toEqual([1, 2, 3, 4]);
+  });
+
+  it("cancels an oversized export stream before buffering beyond the limit", async () => {
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1, 2, 3]));
+        controller.enqueue(new Uint8Array([4, 5, 6]));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+
+    await expect(readBoundedStream(body, 5)).rejects.toThrow(
+      "exceeds the configured 5-byte safety limit",
+    );
+    expect(cancelled).toBe(true);
+  });
+
+  it("handles an empty stream", async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.close();
+      },
+    });
+    expect((await readBoundedStream(body, 0)).byteLength).toBe(0);
+  });
+
   it("requires a successful Cloudflare API response", () => {
     expect(readCloudflareResult({ success: true, result: { ok: true } }, "test")).toEqual({
       ok: true,
@@ -61,7 +101,7 @@ describe("D1 backup helpers", () => {
   });
 
   it("formats SHA-256 bytes as lowercase hexadecimal", () => {
-    expect(toHex(new Uint8Array([0, 15, 255]).buffer)).toBe("000fff");
+    expect(toHex(new Uint8Array([0, 15, 255]))).toBe("000fff");
   });
 
   it("accepts retention between 30 and 365 days only", () => {
