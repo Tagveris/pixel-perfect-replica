@@ -28,21 +28,22 @@
 - R2 API access was verified on 2026-12-17.
 - A private-by-default R2 bucket named `tagveris-recovery-archive` was created successfully in the EU jurisdiction, with Standard storage and the Western Europe location hint.
 - The bucket is currently empty. A D1-compatible SQL export of the recovery database was generated successfully on 2026-12-17, but it was delivered to Cloudflare's temporary export storage via a time-limited signed URL and has NOT yet been copied into this bucket. No scheduled backup job or retention policy has been configured.
-- The first 10 GB-month of Standard storage, first 1 million Class A requests and first 10 million Class B requests are included monthly; usage above those allowances is billable. Egress is free. Check current Cloudflare R2 pricing before increasing backup volume or request frequency.
-- Billing profile and subscription status could not be independently verified through the connected API because the connection lacks Billing Read permission. The successful R2 bucket API response proves the R2 API is reachable, not that the payment method is valid or invoices are paid.
-
+- The bucket's object-list endpoint was rechecked with the EU jurisdiction header on 2026-12-17 and returned an empty list. The connected Cloudflare API can upload R2 objects, but its execution environment is restricted to Cloudflare API endpoints; it cannot fetch the temporary export URL, so the SQL file cannot be transferred through this connection.
+- Both production application Worker settings currently show no cron triggers. No backup Worker or scheduled backup process was found.
+- Billing was intentionally left untouched.
+ 
 ## Remaining recovery risks and hardening
 
 - The D1 recovery copy and R2 archive are in the same Cloudflare account. They protect against many application/database mistakes, but not a full account loss or account suspension. Keep an additional encrypted export outside Cloudflare (for example, in a separate storage provider or offline backup).
 - Configure a scheduled daily encrypted D1 SQL export to the R2 bucket, with retention (e.g. 30 daily, 12 monthly), alerts on failures and a periodic restore drill. This schedule is not configured yet.
 - Secret values are not exported. Store them in a separate password manager and rotate any credentials that have ever been exposed.
 
-
 ## Follow-up production checks — 2026-12-17
 
 - Rechecked the production and recovery D1 databases: all 14 application tables match row-for-row; no mismatches.
-- Read-only integrity checks found no orphan products, orphan manufacturer users, orphan verification references, or duplicate non-null public product codes.
+- Read-only integrity checks found no orphan products, orphan manufacturer users, orphan verification references, or duplicate non-null public product codes. SQLite's low-level `PRAGMA integrity_check` and `PRAGMA foreign_key_check` could not be run through the Cloudflare D1 API because that API rejected PRAGMA with `SQLITE_AUTH`; do not interpret the relationship checks as a full SQLite integrity check.
 - Production email outbox currently contains four queued messages and one failed welcome message. The failed message records HTTP 403 from Resend. The API implementation currently makes a single send attempt and records the result; it does not retry queued/failed messages.
 - DNS records for the Resend sending subdomain are present (CNAME routing records and the Resend DKIM TXT record). This does not prove that the Resend API key is valid or that the sending domain is verified in the Resend account. Do not retry or replay the queued messages until the 403 cause is confirmed; otherwise the same failure may recur or messages may be duplicated.
-- The API Worker has an EMAIL_API_KEY secret binding and a Cloudflare Email binding. Secret values were not read. The current archived sendMail implementation calls the Resend HTTP API; it does not use the Cloudflare Email binding.
+- Static inspection of the deployed API source shows that `sendMail` records only the HTTP status (for example, `HTTP 403`) and discards Resend's response body. The next safe diagnostic step is to inspect the Resend account's domain-verification and API-key status, then add bounded, sanitized provider-error logging before attempting a controlled test send.
+- The API Worker has an EMAIL_API_KEY secret binding and a Cloudflare Email binding. Secret values were not read. The current archived `sendMail` implementation calls the Resend HTTP API; it does not use the Cloudflare Email binding.
 - No production code, DNS, customer records, or queued messages were changed during these checks.
