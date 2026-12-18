@@ -15,7 +15,7 @@ export type AuthResponse = {
 };
 
 function apiBaseUrl(): string {
-  const configured = import.meta.env.VITE_API_BASE_URL?.trim();
+  const configured = import.meta.env["VITE_API_BASE_URL"]?.trim();
   if (!configured) {
     throw new Error("Authentication is not configured for this environment.");
   }
