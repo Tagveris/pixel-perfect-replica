@@ -9,13 +9,59 @@ export const MAX_QUANTITY = 99;
 
 /** Pure helpers — kept outside React so they can be unit-tested. */
 export function addToLines(lines: CartLine[], productId: string, quantity = 1): CartLine[] {
-  const existing = lines.find((l) => l.productId === productId);
+  const increment = Math.floor(quantity);
+  if (
+    !CATALOG.some((product) => product.id === productId) ||
+    !Number.isFinite(quantity) ||
+    increment < 1
+  ) {
+    return lines;
+  }
+
+  const existing = lines.find((line) => line.productId === productId);
   if (existing) {
-    return lines.map((l) =>
-      l.productId === productId ? { ...l, quantity: Math.min(MAX_QUANTITY, l.quantity + quantity) } : l,
+    return lines.map((line) =>
+      line.productId === productId
+        ? { ...line, quantity: Math.min(MAX_QUANTITY, line.quantity + increment) }
+        : line,
     );
   }
-  return [...lines, { productId, quantity: Math.min(MAX_QUANTITY, quantity) }];
+  return [...lines, { productId, quantity: Math.min(MAX_QUANTITY, increment) }];
+}
+
+export function parseCartLines(raw: string | null): CartLine[] {
+  if (!raw) return [];
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+
+    const quantities = new Map<string, number>();
+    for (const entry of parsed) {
+      if (typeof entry !== "object" || entry === null) continue;
+
+      const candidate = entry as { productId?: unknown; quantity?: unknown };
+      const { productId, quantity } = candidate;
+      if (
+        typeof productId !== "string" ||
+        !CATALOG.some((product) => product.id === productId) ||
+        typeof quantity !== "number" ||
+        !Number.isSafeInteger(quantity) ||
+        quantity < 1
+      ) {
+        continue;
+      }
+
+      quantities.set(
+        productId,
+        Math.min(MAX_QUANTITY, (quantities.get(productId) ?? 0) + quantity),
+      );
+    }
+
+    return Array.from(quantities, ([productId, quantity]) => ({ productId, quantity }));
+  } catch {
+    return [];
+  }
 }
 
 export function setLineQuantity(lines: CartLine[], productId: string, quantity: number): CartLine[] {
@@ -53,8 +99,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) setLines(JSON.parse(raw) as CartLine[]);
+      setLines(parseCartLines(window.localStorage.getItem(STORAGE_KEY)));
     } catch {
       /* ignore corrupt storage */
     }
@@ -62,7 +107,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (hydrated) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
+    if (hydrated) {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
+      } catch {
+        // Storage can be unavailable or full; the in-memory cart still works.
+      }
+    }
   }, [lines, hydrated]);
 
   const add = useCallback((productId: string, quantity = 1) => {
