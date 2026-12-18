@@ -33,6 +33,8 @@ export default tseslint.config(
         },
       ],
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
+      // Formatting is handled by `bun run format`; keep lint focused on code defects.
+      "prettier/prettier": "off",
       "@typescript-eslint/no-unused-vars": "off",
     },
   },
