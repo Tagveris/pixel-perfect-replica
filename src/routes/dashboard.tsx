@@ -22,5 +22,5 @@ function DashboardLayout(){
  const {session}=Route.useRouteContext();
  const [leaving,setLeaving]=useState(false);
  async function signOut(){if(leaving)return;setLeaving(true);try{await logout();window.location.assign("/login")}catch(error){toast.error(error instanceof Error?error.message:"Could not sign out.");setLeaving(false)}}
- return <AppShell area="Manufacturer" account={{name:session.manufacturer?.company_name||session.user.email,detail:session.manufacturer?.status||"Manufacturer account"}} nav={NAV} notice="Manufacturer account connected to the preview database." onSignOut={signOut}><Outlet/></AppShell>;
+ return <AppShell area="Manufacturer" account={{name:session.manufacturer?.company_name||session.user.email,detail:session.manufacturer?.status||"Manufacturer account"}} nav={NAV} notice="Manufacturer account connected to the preview database." onSignOut={signOut} live><Outlet/></AppShell>;
 }
