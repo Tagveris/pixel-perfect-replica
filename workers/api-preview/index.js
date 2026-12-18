@@ -738,10 +738,10 @@ async function handleAdminData(db, request, env, path) {
     return json({ok:true,items:rows.results||[],data:rows.results||[]});
   }
   const parts=path.split("/").filter(Boolean);
-  if (request.method === "PATCH" && parts.length === 5 && parts[2] === "manufacturers") {
+  if (request.method === "PATCH" && parts.length === 4 && parts[2] === "manufacturers") {
     const body=await readBody(request), status=String(body.status||"");
     if (!["pending","active","rejected","blocked"].includes(status)) return fail("Invalid manufacturer status.",400,"invalid_status");
-    const id=decodeURIComponent(parts[3] || parts[4] || "");
+    const id=decodeURIComponent(parts[3] || "");
     const result=await db.prepare("UPDATE manufacturers SET status=?,updated_at=datetime('now') WHERE id=?").bind(status,id).run();
     if (!result.meta?.changes) return fail("Manufacturer not found.",404,"not_found");
     await audit(db,{actorUserId:session.user.id,actorRole:"admin",action:"manufacturer.status",entityType:"manufacturer",entityId:id,metadata:{status}});
