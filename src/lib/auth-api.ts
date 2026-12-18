@@ -136,3 +136,29 @@ export async function updateManufacturerProduct(id: string, input: Record<string
   if (!product) throw new Error("The API did not return the updated product.");
   return product;
 }
+
+
+export type AdminOverview = {
+  manufacturers: { total: number; pending: number };
+  products: { total: number; active: number };
+  tags: { total: number; active: number };
+  verifications_14d: number;
+};
+export async function adminLogin(email: string, password: string): Promise<AuthResponse> {
+  return request<AuthResponse>("/api/admin/login", {
+    method: "POST",
+    body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+  });
+}
+export async function adminLogout(): Promise<{ ok: boolean }> {
+  return request("/api/admin/logout", { method: "POST" });
+}
+export async function adminGet<T>(resource: "overview" | "manufacturers" | "products" | "tags" | "activity" | "audit"): Promise<T> {
+  return request<T>("/api/admin/" + resource);
+}
+export async function adminSetManufacturerStatus(id: string, status: "pending" | "active" | "rejected" | "blocked"): Promise<{ ok: boolean }> {
+  return request("/api/admin/manufacturers/" + encodeURIComponent(id), {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+}
