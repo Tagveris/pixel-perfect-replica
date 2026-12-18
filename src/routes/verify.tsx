@@ -16,12 +16,11 @@ import {
   Camera,
 } from "lucide-react";
 
-import { DemoNotice } from "@/components/site/PageHero";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DEMO_IDS, lookupDemoProduct, type VerificationResult, type VerifiedProduct } from "@/lib/verify";
+import { lookupProduct, type VerificationResult, type VerifiedProduct } from "@/lib/verify";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/verify")({
@@ -51,6 +50,7 @@ function VerifyPage() {
   const [value, setValue] = useState(id ?? "");
   const [result, setResult] = useState<VerificationResult | null>(null);
   const [checking, setChecking] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!id) {
@@ -58,12 +58,11 @@ function VerifyPage() {
       return;
     }
     setValue(id);
+    let active = true;
     setChecking(true);
-    const t = setTimeout(() => {
-      setResult(lookupDemoProduct(id));
-      setChecking(false);
-    }, 450);
-    return () => clearTimeout(t);
+    setLookupError(null);
+    lookupProduct(id).then((value) => { if (active) setResult(value); }).catch((error) => { if (active) { setResult(null); setLookupError(error instanceof Error ? error.message : "Verification service unavailable."); } }).finally(() => { if (active) setChecking(false); });
+    return () => { active = false; };
   }, [id]);
 
   function onSubmit(e: FormEvent) {
@@ -134,25 +133,12 @@ function VerifyPage() {
               </div>
             </div>
 
-            <DemoNotice className="mt-6">
-              The verification database is not connected yet. Results below are a preview of the interface. Try{" "}
-              {[DEMO_IDS.registered, DEMO_IDS.inactive, DEMO_IDS.notFound].map((demoId, i) => (
-                <span key={demoId}>
-                  <button
-                    type="button"
-                    onClick={() => navigate({ search: { id: demoId } })}
-                    className="font-mono font-medium underline underline-offset-2 hover:text-teal-strong"
-                  >
-                    {demoId}
-                  </button>
-                  {i < 2 ? ", " : "."}
-                </span>
-              ))}
-            </DemoNotice>
+            <p className="mt-6 rounded-xl border bg-muted/40 p-4 text-sm text-muted-foreground">Verification is performed against the TAGVERIS preview database. A product code alone is not proof of authenticity; use the complete QR/NFC tag credential.</p>
           </div>
 
           <div aria-live="polite" className="mt-8">
             {checking && <ScanningState />}
+            {!checking && lookupError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{lookupError}</p>}
             {!checking && result && <ResultCard result={result} />}
           </div>
         </div>
@@ -176,16 +162,24 @@ function ScanningState() {
 function ResultCard({ result }: { result: VerificationResult }) {
   if (result.status === "invalid") {
     return (
-      <StatusShell tone="warning" icon={AlertTriangle} title="That doesn't look like a product ID" demo>
+      <StatusShell tone="warning" icon={AlertTriangle} title="Invalid product or tag code">
         <p>
           TAGVERIS product IDs look like <span className="font-mono">TGV-XXXX-XXXX</span>. Please check the label and try again.
         </p>
       </StatusShell>
     );
   }
+  if (result.status === "not_verified") {
+    return (
+      <StatusShell tone="warning" icon={AlertTriangle} title="Identity not authenticated">
+        <p>This product exists, but the submitted code does not contain a valid registered QR/NFC security credential. Do not treat it as verified.</p>
+        <ProductDetails product={result.product} />
+      </StatusShell>
+    );
+  }
   if (result.status === "not_found") {
     return (
-      <StatusShell tone="danger" icon={SearchX} title="Product not found" demo>
+      <StatusShell tone="danger" icon={SearchX} title="Product or tag not found">
         <p>
           No registered product matches <span className="font-mono font-medium">{result.query}</span>. Check the ID for typos.
           If it is correct, the product may not be registered on TAGVERIS — contact the seller or manufacturer.
@@ -195,7 +189,7 @@ function ResultCard({ result }: { result: VerificationResult }) {
   }
   if (result.status === "inactive") {
     return (
-      <StatusShell tone="warning" icon={AlertTriangle} title="Inactive product identity" demo>
+      <StatusShell tone="warning" icon={AlertTriangle} title="Inactive product identity">
         <p>
           This ID exists but is no longer active ({result.reason.toLowerCase()}). This can happen when a product line is
           retired. If you just bought this item, contact the manufacturer.
@@ -205,7 +199,7 @@ function ResultCard({ result }: { result: VerificationResult }) {
     );
   }
   return (
-    <StatusShell tone="success" icon={BadgeCheck} title="Registered product" demo>
+    <StatusShell tone="success" icon={BadgeCheck} title="Registered product">
       <p>This product is registered on TAGVERIS by its manufacturer.</p>
       <ProductDetails product={result.product} />
     </StatusShell>
