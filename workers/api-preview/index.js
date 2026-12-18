@@ -2,7 +2,7 @@ const SESSION_COOKIE = "tgv_session";
 const PLANS = { starter: { key: "starter", name: "STARTER", amount_cents: 1900, currency: "eur", interval: "month", vat_included: false, max_product_models: 5, max_active_tags: 100 }, pro: { key: "pro", name: "PRO", amount_cents: 4900, currency: "eur", interval: "month", vat_included: false, max_product_models: 25, max_active_tags: 1000 }, business: { key: "business", name: "BUSINESS", amount_cents: 9900, currency: "eur", interval: "month", vat_included: false, max_product_models: 100, max_active_tags: 5000 } };
 const PLAN_ORDER = ["starter", "pro", "business"];
 const DEFAULT_PLAN = "starter";
-const DEMO_MODE = true;
+const DEMO_MODE = false;
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 14;
 const ADMIN_TTL_SECONDS = 60 * 60 * 8;
 const PBKDF2_ITERATIONS = 600000;
@@ -193,7 +193,7 @@ async function handleRegister(db, request, env) {
   const volumeRaw = pick(body, "estimated_annual_volume", "annualVolume", "volume");
   const volume = volumeRaw === undefined ? null : Number.parseInt(volumeRaw, 10) || null;
   if (!isEmail(email)) return fail("Invalid email address.", 400, "invalid_email");
-  if (password.length < 8) return fail("Password must be at least 8 characters.", 400, "weak_password");
+  if (passwordIssues(password).length) return fail("Password must contain at least 10 characters, upper- and lowercase letters, a digit and a special character.", 400, "weak_password");
   if (!companyName) return fail("Company name is required.", 400, "missing_company");
   if (!(await rateLimit(db, `register:${await sha256Hex(email)}`, 10, 3600))) return fail("Too many attempts. Please try again later.", 429, "rate_limited");
   try {
