@@ -22,6 +22,7 @@ function SidebarContent({
   account,
   nav,
   onNavigate,
+  onSignOut,
 }: Omit<AppShellProps, "children" | "notice"> & { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
