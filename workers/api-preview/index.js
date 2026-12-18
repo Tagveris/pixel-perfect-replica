@@ -711,6 +711,45 @@ async function handleAdmin(db, request, session, parts) {
   if (section === "audit") { const rows = await db.prepare(`SELECT * FROM audit_log ORDER BY created_at DESC LIMIT 200`).all(); return json({ ok: true, audit: rows.results || [], data: rows.results || [] }); }
   return fail("Unknown administrator section.", 404, "not_found");
 }
+
+async function handleAdminData(db, request, env, path) {
+  const session = await currentSession(db, request, env);
+  if (!session || !session.admin) return fail("Administrator authentication required.", 401, "admin_required");
+  if (request.method === "GET") {
+    if (path === "/api/admin/overview") {
+      const [m,p,t,v,a] = await Promise.all([
+        db.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending FROM manufacturers").first(),
+        db.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active FROM products").first(),
+        db.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active FROM product_tags").first(),
+        db.prepare("SELECT COUNT(*) AS total FROM verifications WHERE created_at >= datetime('now','-14 days')").first(),
+        db.prepare("SELECT id, action, entity_type, entity_id, actor_role, created_at FROM audit_log ORDER BY created_at DESC LIMIT 10").all()
+      ]);
+      return json({ok:true,overview:{manufacturers:m,products:p,tags:t,verifications_14d:v?.total||0},recent_audit:a.results||[]});
+    }
+    const queries = {
+      "/api/admin/manufacturers": "SELECT id, company_name, contact_email, country, website, status, created_at FROM manufacturers ORDER BY created_at DESC LIMIT 500",
+      "/api/admin/products": "SELECT p.id,p.public_code,p.name,p.sku,p.category,p.status,p.created_at,m.company_name FROM products p LEFT JOIN manufacturers m ON m.id=p.manufacturer_id ORDER BY p.created_at DESC LIMIT 500",
+      "/api/admin/tags": "SELECT t.id,t.product_id,t.tag_type,t.tag_uid,t.status,t.scan_count,t.created_at,p.name AS product_name FROM product_tags t LEFT JOIN products p ON p.id=t.product_id ORDER BY t.created_at DESC LIMIT 500",
+      "/api/admin/activity": "SELECT id,product_id,tag_id,result,country,region,city,created_at FROM verifications ORDER BY created_at DESC LIMIT 500",
+      "/api/admin/audit": "SELECT id,actor_user_id,actor_role,manufacturer_id,action,entity_type,entity_id,metadata,created_at FROM audit_log ORDER BY created_at DESC LIMIT 500"
+    };
+    if (!queries[path]) return fail("Unknown administrator resource.",404,"not_found");
+    const rows = await db.prepare(queries[path]).all();
+    return json({ok:true,items:rows.results||[],data:rows.results||[]});
+  }
+  const parts=path.split("/").filter(Boolean);
+  if (request.method === "PATCH" && parts.length === 5 && parts[2] === "manufacturers") {
+    const body=await readBody(request), status=String(body.status||"");
+    if (!["pending","active","rejected","blocked"].includes(status)) return fail("Invalid manufacturer status.",400,"invalid_status");
+    const id=decodeURIComponent(parts[3] || parts[4] || "");
+    const result=await db.prepare("UPDATE manufacturers SET status=?,updated_at=datetime('now') WHERE id=?").bind(status,id).run();
+    if (!result.meta?.changes) return fail("Manufacturer not found.",404,"not_found");
+    await audit(db,{actorUserId:session.user.id,actorRole:"admin",action:"manufacturer.status",entityType:"manufacturer",entityId:id,metadata:{status}});
+    return json({ok:true,id,status});
+  }
+  return fail("Method not supported.",405,"method_not_allowed");
+}
+
 async function route(request, env) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
@@ -727,6 +766,7 @@ async function route(request, env) {
   if ((path === "/api/auth/register" || path === "/api/register") && request.method === "POST") return handleRegister(db, request, env);
   if ((path === "/api/auth/login" || path === "/api/login") && request.method === "POST") return handleLogin(db, request);
   if (path === "/api/admin/login" && request.method === "POST") return handleAdminLogin(db, request, env);
+  if (path.startsWith("/api/admin/") && !["/api/admin/login","/api/admin/logout"].includes(path)) return handleAdminData(db, request, env, path);
   if ((path === "/api/auth/logout" || path === "/api/logout") && request.method === "POST") return handleLogout(db, request);
   if (path === "/api/auth/session" || path === "/api/session") {
     const session = await currentSession(db, request, env);
