@@ -14,6 +14,7 @@ type AppShellProps = {
   nav: AppNavItem[];
   notice: ReactNode;
   onSignOut?: () => void;
+  live?: boolean;
   children: ReactNode;
 };
 
@@ -61,7 +62,7 @@ function SidebarContent({
 }
 
 /** Shared layout for the manufacturer and admin dashboards. */
-export function AppShell({ area, account, nav, notice, onSignOut, children }: AppShellProps) {
+export function AppShell({ area, account, nav, notice, onSignOut, live = false, children }: AppShellProps) {
   const [open, setOpen] = useState(false);
   return (
     <div className="min-h-screen bg-surface lg:grid lg:grid-cols-[260px_1fr]">
@@ -87,9 +88,7 @@ export function AppShell({ area, account, nav, notice, onSignOut, children }: Ap
         </div>
 
         <div className="border-b border-dashed border-warning/50 bg-warning-soft px-4 py-2 text-center text-xs text-foreground md:px-8">
-          <span className="mr-2 rounded bg-warning px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-primary-foreground">
-            Demo data
-          </span>
+          {!live && <span className="mr-2 rounded bg-warning px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-primary-foreground">Demo data</span>}
           {notice}
         </div>
 
