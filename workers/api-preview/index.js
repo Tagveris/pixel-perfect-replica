@@ -593,9 +593,9 @@ async function handleVerify(db, request, code, env) {
     return fail("Too many checks. Please try again in a minute.", 429, "rate_limited");
   }
   let tag = await db.prepare(`SELECT * FROM product_tags WHERE UPPER(tag_uid) = ?`).bind(entered).first();
-  const product = tag ? null : await db.prepare(`SELECT p.*, m.company_name FROM products p LEFT JOIN manufacturers m ON m.id = p.manufacturer_id WHERE UPPER(p.public_code) = ?`).bind(entered).first();
+  const product = tag ? null : await db.prepare(`SELECT p.*, m.company_name, m.country AS manufacturer_country FROM products p LEFT JOIN manufacturers m ON m.id = p.manufacturer_id WHERE UPPER(p.public_code) = ?`).bind(entered).first();
   let target = product;
-  if (!target && tag) target = await db.prepare(`SELECT p.*, m.company_name FROM products p LEFT JOIN manufacturers m ON m.id = p.manufacturer_id WHERE p.id = ?`).bind(tag.product_id).first();
+  if (!target && tag) target = await db.prepare(`SELECT p.*, m.company_name, m.country AS manufacturer_country FROM products p LEFT JOIN manufacturers m ON m.id = p.manufacturer_id WHERE p.id = ?`).bind(tag.product_id).first();
   let result = "not_found";
   let productId = null;
   let tagId = null;
@@ -650,7 +650,7 @@ async function handleVerify(db, request, code, env) {
     code_type: tagId ? "tag" : (visible ? "product" : null),
     product_scan_info: productScanInfo,
     code: entered,
-    product: visible ? { id: visible.id, public_code: visible.public_code, name: visible.name, category: visible.category, description: visible.description, status: visible.status, batch_number: visible.batch_number ?? null, manufactured_on: visible.manufactured_on, is_demo: Boolean(visible.is_demo), manufacturer: visible.company_name ?? null } : null,
+    product: visible ? { id: visible.id, public_code: visible.public_code, name: visible.name, category: visible.category, description: visible.description, status: visible.status, batch_number: visible.batch_number ?? null, manufactured_on: visible.manufactured_on, is_demo: Boolean(visible.is_demo), manufacturer: visible.company_name ?? null, country: visible.manufacturer_country ?? null, tag_type: tag?.tag_type ?? null } : null,
     dpp: visible && (result === "valid" || result === "suspicious") ? await getDpp(db, visible.id) : null
   };
   return json({ ...payload, data: payload });
