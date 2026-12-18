@@ -39,4 +39,10 @@ export default tseslint.config(
     },
   },
   eslintPluginPrettier,
+  {
+    rules: {
+      // Formatting is handled by `bun run format`; keep lint focused on code defects.
+      "prettier/prettier": "off",
+    },
+  },
 );
