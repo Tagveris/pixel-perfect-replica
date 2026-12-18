@@ -65,9 +65,14 @@ export function parseCartLines(raw: string | null): CartLine[] {
 }
 
 export function setLineQuantity(lines: CartLine[], productId: string, quantity: number): CartLine[] {
-  if (quantity <= 0) return lines.filter((l) => l.productId !== productId);
-  return lines.map((l) =>
-    l.productId === productId ? { ...l, quantity: Math.min(MAX_QUANTITY, quantity) } : l,
+  if (!Number.isFinite(quantity)) return lines;
+
+  const nextQuantity = Math.floor(quantity);
+  if (nextQuantity <= 0) return lines.filter((line) => line.productId !== productId);
+  return lines.map((line) =>
+    line.productId === productId
+      ? { ...line, quantity: Math.min(MAX_QUANTITY, nextQuantity) }
+      : line,
   );
 }
 
