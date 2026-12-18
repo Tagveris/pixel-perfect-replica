@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "tagveris-api-preview",
-  "main": "recovery/2026-12-17/tagveris-api-hardened-candidate.js",
+  "main": "workers/api-preview/index.js",
   "compatibility_date": "2026-12-18",
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
