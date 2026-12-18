@@ -372,6 +372,7 @@ async function handleLogin(db, request) {
   return json({ ...payload, data: payload.user }, 200, { "set-cookie": sessionCookie(sessionId) });
 }
 async function handleAdminLogin(db, request, env) {
+  if (!env.ADMIN_SESSION_SECRET) return fail("Admin session secret is not configured.", 503, "admin_secret_missing");
   const body = await readBody(request);
   const email = String(pick(body, "email") || "").toLowerCase().trim();
   const password = String(pick(body, "password") || "");
@@ -553,6 +554,7 @@ async function handleTags(db, request, session, tagId, action, env) {
     return json({ ok: true, tag: { ...safeTag, status: "revoked" } });
   }
   if (request.method === "POST") {
+    if (!env.TAG_SECRET_PEPPER) return fail("Tag signing secret is not configured.", 503, "tag_secret_missing");
     const body = await readBody(request);
     const productId = str(pick(body, "product_id", "productId"), 60);
     const type = String(pick(body, "tag_type", "type") || "qr").toLowerCase();
