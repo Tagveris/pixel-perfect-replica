@@ -65,6 +65,7 @@ Preview (keep isolated from production):
 ### R2 / Logpush
 - Created R2 bucket `tagveris-logs` on 2026-12-18.
 - Location: EEUR; jurisdiction: EU; storage class: Standard.
+- An additional pre-existing EU bucket `tagveris-recovery-archive` was found during the jurisdiction-scoped listing (created 2026-12-17). It was not modified; keep it separate from the new log destination unless its purpose/retention is confirmed.
 - No Logpush jobs existed at initial inspection.
 - Workers trace dataset is `workers_trace_events`.
 - Logpush to R2 requires an R2 API token scoped to this bucket. Generate it in Cloudflare Dashboard > R2 > Manage R2 API Tokens; choose write permission scoped only to `tagveris-logs`. The secret is shown once. Do not put credentials in Git, chat, source code, or public config.
