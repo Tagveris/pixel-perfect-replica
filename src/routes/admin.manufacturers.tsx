@@ -1,11 +1,13 @@
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageHeader, Panel, StatusBadge, TableWrap, noindexHead } from "@/components/app/AppUI";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DEMO_MANUFACTURERS } from "@/lib/demo-data";
+import { adminGet, adminSetManufacturerStatus } from "@/lib/auth-api";
+
+type Manufacturer = { id: string; company_name: string; contact_email: string; country: string | null; website: string | null; status: string; created_at: string };
 
 export const Route = createFileRoute("/admin/manufacturers")({
   head: () => noindexHead("Manufacturers — TAGVERIS Admin", "Manage manufacturer accounts."),
@@ -13,49 +15,45 @@ export const Route = createFileRoute("/admin/manufacturers")({
 });
 
 function AdminManufacturers() {
-  const act = (label: string) => toast.info(`${label} isn't available in the preview.`);
+  const [rows, setRows] = useState<Manufacturer[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  async function load() {
+    try { const result = await adminGet<{ items: Manufacturer[] }>("manufacturers"); setRows(result.items ?? []); setError(""); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not load manufacturers."); }
+  }
+  useEffect(() => { void load(); }, []);
+  async function setStatus(id: string, status: "active" | "rejected" | "blocked") {
+    setBusy(id);
+    try {
+      await adminSetManufacturerStatus(id, status);
+      toast.success(`Manufacturer status changed to ${status}.`);
+      await load();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Status update failed."); }
+    finally { setBusy(""); }
+  }
   return (
     <>
-      <PageHeader title="Manufacturer management" description="Approve, suspend and review manufacturer accounts." />
+      <PageHeader title="Manufacturer management" description="Live manufacturer accounts. Approve, reject or block access." />
+      {error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
       <Panel>
         <TableWrap>
           <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Company</TableHead>
-                <TableHead>Country</TableHead>
-                <TableHead>Plan</TableHead>
-                <TableHead className="text-right">Products</TableHead>
-                <TableHead className="text-right">Tags</TableHead>
-                <TableHead>Joined</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead><span className="sr-only">Actions</span></TableHead>
-              </TableRow>
-            </TableHeader>
+            <TableHeader><TableRow><TableHead>Company</TableHead><TableHead>Email</TableHead><TableHead>Country</TableHead><TableHead>Joined</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
             <TableBody>
-              {DEMO_MANUFACTURERS.map((m) => (
-                <TableRow key={m.id}>
-                  <TableCell className="font-medium">{m.name}</TableCell>
-                  <TableCell className="font-mono text-xs">{m.country}</TableCell>
-                  <TableCell>{m.plan}</TableCell>
-                  <TableCell className="text-right font-mono">{m.products.toLocaleString("en-GB")}</TableCell>
-                  <TableCell className="text-right font-mono">{m.tags.toLocaleString("en-GB")}</TableCell>
-                  <TableCell className="font-mono text-xs">{m.joined}</TableCell>
-                  <TableCell><StatusBadge status={m.status} /></TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger className="grid h-8 w-8 place-items-center rounded-md hover:bg-muted" aria-label={`Actions for ${m.name}`}>
-                        <MoreHorizontal className="h-4 w-4" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => act("Viewing details")}>View details</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => act("Approving")}>Approve</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => act("Suspending")} className="text-destructive">Suspend</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {rows.map((m) => <TableRow key={m.id}>
+                <TableCell className="font-medium">{m.company_name}</TableCell>
+                <TableCell>{m.contact_email}</TableCell>
+                <TableCell>{m.country || "—"}</TableCell>
+                <TableCell className="font-mono text-xs">{new Date(m.created_at).toLocaleDateString()}</TableCell>
+                <TableCell><StatusBadge status={m.status} /></TableCell>
+                <TableCell><div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" disabled={busy === m.id || m.status === "active"} onClick={() => void setStatus(m.id, "active")}>Approve</Button>
+                  <Button size="sm" variant="outline" disabled={busy === m.id || m.status === "rejected"} onClick={() => void setStatus(m.id, "rejected")}>Reject</Button>
+                  <Button size="sm" variant="destructive" disabled={busy === m.id || m.status === "blocked"} onClick={() => void setStatus(m.id, "blocked")}>Block</Button>
+                </div></TableCell>
+              </TableRow>)}
+              {!rows.length && <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">No manufacturers found.</TableCell></TableRow>}
             </TableBody>
           </Table>
         </TableWrap>

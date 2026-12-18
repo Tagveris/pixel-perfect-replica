@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addToLines, cartSubtotalCents, setLineQuantity } from "@/lib/cart";
+import { addToLines, cartSubtotalCents, parseCartLines, setLineQuantity } from "@/lib/cart";
 import { DEMO_IDS, lookupDemoProduct, normalizeProductId } from "@/lib/verify";
 
 describe("demo product verification", () => {
@@ -28,5 +28,27 @@ describe("cart", () => {
   });
   it("removes a line when quantity drops to zero", () => {
     expect(setLineQuantity([{ productId: "qr-labels", quantity: 1 }], "qr-labels", 0)).toEqual([]);
+  });
+  it("ignores invalid products and quantities when restoring saved cart data", () => {
+    expect(
+      parseCartLines(
+        JSON.stringify([
+          { productId: "qr-labels", quantity: 2 },
+          { productId: "qr-labels", quantity: 3 },
+          { productId: "unknown", quantity: 1 },
+          { productId: "nfc-stickers", quantity: -1 },
+          { productId: "nfc-stickers", quantity: 1.5 },
+        ]),
+      ),
+    ).toEqual([{ productId: "qr-labels", quantity: 5 }]);
+  });
+  it("recovers safely from malformed cart storage", () => {
+    expect(parseCartLines("{not-json")).toEqual([]);
+    expect(parseCartLines(JSON.stringify({ productId: "qr-labels", quantity: 1 }))).toEqual([]);
+  });
+  it("does not add invalid quantities or unknown products", () => {
+    expect(addToLines([], "unknown-product", 1)).toEqual([]);
+    expect(addToLines([], "qr-labels", 0)).toEqual([]);
+    expect(addToLines([], "qr-labels", Number.NaN)).toEqual([]);
   });
 });

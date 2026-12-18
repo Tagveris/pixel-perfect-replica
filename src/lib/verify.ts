@@ -21,6 +21,7 @@ export type VerificationResult =
   | { status: "registered"; product: VerifiedProduct }
   | { status: "inactive"; product: VerifiedProduct; reason: string }
   | { status: "not_found"; query: string }
+  | { status: "not_verified"; query: string; product: VerifiedProduct }
   | { status: "invalid"; query: string };
 
 export const PRODUCT_ID_PATTERN = /^TGV-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
@@ -75,4 +76,18 @@ export function lookupDemoProduct(input: string): VerificationResult {
     return { status: "inactive", product, reason: "Deactivated by the manufacturer" };
   }
   return { status: "registered", product };
+}
+
+export async function lookupProduct(input: string): Promise<VerificationResult> {
+  const configured = import.meta.env["VITE_API_BASE_URL"]?.trim();
+  if (!configured) throw new Error("Product verification API is not configured.");
+  const response = await fetch(`${configured.replace(/\\/+$/, "")}/api/verify?code=${encodeURIComponent(input.trim())}`, { headers: { Accept: "application/json" }, cache: "no-store" });
+  const payload = await response.json() as { ok?: boolean; result?: string; product?: { id: string; public_code: string; name: string; manufacturer?: string; country?: string; category?: string; batch_number?: string; manufactured_on?: string; description?: string; tag_type?: string }; message?: string; error?: string };
+  if (!response.ok || !payload.ok) throw new Error(payload.message || payload.error || "Verification service is unavailable.");
+  const p = payload.product;
+  const product: VerifiedProduct | null = p ? { id: p.public_code || p.id, name: p.name, manufacturer: p.manufacturer || "Not disclosed", country: p.country || "Not disclosed", category: p.category || "Product", batch: p.batch_number || "Not provided", registeredOn: p.manufactured_on || "Not provided", tagType: p.tag_type === "nfc" ? "NFC" : p.tag_type === "qr" ? "QR" : "Secure NFC", description: p.description || "" } : null;
+  if (payload.result === "valid" && product) return { status: "registered", product };
+  if (payload.result === "revoked" && product) return { status: "inactive", product, reason: "Tag or product identity has been revoked" };
+  if ((payload.result === "not_verified" || payload.result === "suspicious") && product) return { status: "not_verified", query: input, product };
+  return { status: "not_found", query: input };
 }

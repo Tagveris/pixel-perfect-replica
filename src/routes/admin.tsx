@@ -1,11 +1,18 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { Activity, Building2, LayoutDashboard, Package, ScrollText, Tags } from "lucide-react";
 
 import { AppShell, type AppNavItem } from "@/components/app/AppShell";
 import { noindexHead } from "@/components/app/AppUI";
+import { adminLogout, getCurrentSession } from "@/lib/auth-api";
 
 export const Route = createFileRoute("/admin")({
   head: () => noindexHead("Admin — TAGVERIS", "TAGVERIS platform administration."),
+  beforeLoad: async () => {
+    const session = await getCurrentSession();
+    if (!session.authenticated || !session.admin || session.user?.role !== "admin") {
+      throw redirect({ to: "/admin-login" });
+    }
+  },
   component: AdminLayout,
 });
 
@@ -19,12 +26,21 @@ const NAV: AppNavItem[] = [
 ];
 
 function AdminLayout() {
+  const signOut = async () => {
+    try {
+      await adminLogout();
+      window.location.assign("/admin-login");
+    } catch (error) {
+      console.error("Admin sign-out failed", error);
+    }
+  };
   return (
     <AppShell
       area="Admin"
-      account={{ name: "TAGVERIS Operations", detail: "Admin preview · access control pending" }}
+      account={{ name: "TAGVERIS Operations", detail: "Authenticated administrator" }}
       nav={NAV}
-      notice="Admin preview with example data. Admin-only access will be added before launch."
+      onSignOut={signOut}
+      notice="Administrator session active. All displayed records are loaded from the preview database."
     >
       <Outlet />
     </AppShell>
