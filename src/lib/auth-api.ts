@@ -109,3 +109,30 @@ export function resetPassword(
     body: JSON.stringify({ token, password }),
   });
 }
+
+export type ManufacturerProduct = {
+  id: string; public_code: string; name: string; sku?: string | null;
+  description?: string | null; category?: string | null;
+  status: "draft" | "active" | "archived" | "revoked";
+  batch_number?: string | null; manufactured_on?: string | null;
+  created_at?: string; updated_at?: string; tags_count?: number;
+};
+export async function listManufacturerProducts(): Promise<ManufacturerProduct[]> {
+  const result = await request<{ products?: ManufacturerProduct[]; data?: ManufacturerProduct[] }>("/api/products");
+  return result.products ?? result.data ?? [];
+}
+export async function createManufacturerProduct(input: {
+  name: string; sku?: string; category?: string; description?: string;
+  batch_number?: string; manufactured_on?: string;
+}): Promise<ManufacturerProduct> {
+  const result = await request<{ product?: ManufacturerProduct; data?: ManufacturerProduct }>("/api/products", { method: "POST", body: JSON.stringify(input) });
+  const product = result.product ?? result.data;
+  if (!product) throw new Error("The API did not return the saved product.");
+  return product;
+}
+export async function updateManufacturerProduct(id: string, input: Record<string, unknown>): Promise<ManufacturerProduct> {
+  const result = await request<{ product?: ManufacturerProduct; data?: ManufacturerProduct }>("/api/products/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify(input) });
+  const product = result.product ?? result.data;
+  if (!product) throw new Error("The API did not return the updated product.");
+  return product;
+}
