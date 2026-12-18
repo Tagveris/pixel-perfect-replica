@@ -1,13 +1,15 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { History, LayoutDashboard, Package, PlusCircle, Settings, Tags } from "lucide-react";
 
 import { AppShell, type AppNavItem } from "@/components/app/AppShell";
 import { noindexHead } from "@/components/app/AppUI";
-import { DEMO_MANUFACTURER } from "@/lib/demo-data";
+import { getCurrentSession, logout } from "@/lib/auth-api";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => noindexHead("Manufacturer Dashboard — TAGVERIS", "Manage registered products, NFC/QR tags and verification history."),
-  component: DashboardLayout,
+  beforeLoad: async () => {\n    const session = await getCurrentSession();\n    if (!session.authenticated || !session.user) throw redirect({ to: "/login" });\n    return { session };\n  },\n  component: DashboardLayout,
 });
 
 const NAV: AppNavItem[] = [
@@ -23,9 +25,9 @@ function DashboardLayout() {
   return (
     <AppShell
       area="Manufacturer"
-      account={{ name: DEMO_MANUFACTURER.name, detail: `${DEMO_MANUFACTURER.plan} plan · Demo account` }}
+      account={{ name: session.manufacturer?.company_name || session.user.email, detail: session.manufacturer?.status || "Manufacturer account" }}
       nav={NAV}
-      notice="This dashboard shows example data. Changes are not saved until the database is connected."
+      notice="Your manufacturer account is connected to the preview database."\n      onSignOut={signOut}
     >
       <Outlet />
     </AppShell>
