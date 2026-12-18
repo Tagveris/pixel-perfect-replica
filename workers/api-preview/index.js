@@ -16,6 +16,7 @@ function fail(message, status = 400, code = null) { return json({ ok: false, err
 function hex(buf) { return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join(""); }
 function uuid() { return crypto.randomUUID(); }
 function randomHex(bytes = 16) { return hex(crypto.getRandomValues(new Uint8Array(bytes))); }
+async function tagSecretDigest(env, secret) { if (!env.TAG_SECRET_PEPPER) throw new Error("TAG_SECRET_PEPPER secret is not configured."); return hmacHex(env.TAG_SECRET_PEPPER, secret); }
 async function sha256Hex(value) { return hex(await crypto.subtle.digest("SHA-256", enc.encode(value))); }
 async function hmacHex(secret, data) {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -131,7 +132,7 @@ function adminSession(env) {
   return { admin: true, sessionId: "admin", user: { id: "admin", email: env.ADMIN_EMAIL || "admin", role: "admin", email_verified: true, created_at: null, last_login_at: null }, manufacturer: null };
 }
 async function adminToken(env, expiresAtMs) {
-  const secret = env.ADMIN_SESSION_SECRET || env.ADMIN_PW_HASH;
+  const secret = env.ADMIN_SESSION_SECRET;
   if (!secret) return null;
   return `adm.${expiresAtMs}.${await hmacHex(secret, `admin:${expiresAtMs}`)}`;
 }
@@ -140,7 +141,7 @@ async function verifyAdminToken(env, token) {
   if (parts.length !== 3 || parts[0] !== "adm") return false;
   const exp = Number(parts[1]);
   if (!Number.isFinite(exp) || exp < Date.now()) return false;
-  const secret = env.ADMIN_SESSION_SECRET || env.ADMIN_PW_HASH;
+  const secret = env.ADMIN_SESSION_SECRET;
   if (!secret) return null;
   const expected = await hmacHex(secret, `admin:${exp}`);
   return timingSafeEqual(expected, parts[2]);
@@ -150,12 +151,9 @@ async function verifyAdminPassword(env, password) {
   const salt = String(env.ADMIN_PW_SALT || "").trim();
   if (!hash || !password) return false;
   if (/^\$2[aby]\$/.test(hash)) return false;
-  const candidates = [];
-  for (const it of [PBKDF2_ITERATIONS, 100000, 600000, 310000, 10000, 1000]) { try { candidates.push(await pbkdf2(password, salt, it)); } catch {} }
-  try { candidates.push(await sha256Hex(password + salt)); candidates.push(await sha256Hex(salt + password)); candidates.push(await sha256Hex(password)); } catch {}
-  candidates.push(password);
-  const target = hash.toLowerCase();
-  return candidates.some((c) => timingSafeEqual(String(c).toLowerCase(), target));
+  if (!salt || !/^[a-f0-9]{32,}$/i.test(salt) || !/^[a-f0-9]{64}$/i.test(hash)) return false;
+  const candidate = await pbkdf2(password, salt, PBKDF2_ITERATIONS);
+  return timingSafeEqual(candidate, hash.toLowerCase());
 }
 async function currentSession(db, request, env) {
   const token = parseCookies(request)[SESSION_COOKIE];
@@ -542,7 +540,7 @@ async function handleDpp(db, request, session, productId) {
   }
   return fail("Method not supported.", 405, "method_not_allowed");
 }
-async function handleTags(db, request, session, tagId, action) {
+async function handleTags(db, request, session, tagId, action, env) {
   if (!session) return fail("Please sign in.", 401, "unauthorized");
   if (tagId && action === "revoke") {
     const tag = await db.prepare(`SELECT * FROM product_tags WHERE id = ?`).bind(tagId).first();
@@ -565,7 +563,7 @@ async function handleTags(db, request, session, tagId, action) {
     const id = uuid();
     const uid = str(pick(body, "tag_uid", "uid"), 120) || `${type.toUpperCase()}-${strongUid(16)}`;
     const secret = randomHex(24);
-    const secretHash = await sha256Hex(secret);
+    const secretHash = await tagSecretDigest(env, secret);
     try {
       await db.prepare(`INSERT INTO product_tags (id, product_id, tag_type, tag_uid, secret_hash, status, activated_at) VALUES (?, ?, ?, ?, ?, 'active', datetime('now'))`).bind(id, productId, type, uid, secretHash).run();
     } catch (e) {
@@ -583,17 +581,19 @@ async function handleTags(db, request, session, tagId, action) {
   const tags = (rows.results || []).map((t) => ({ ...t, secret_hash: undefined }));
   return json({ ok: true, tags, data: tags, count: tags.length });
 }
-async function handleVerify(db, request, code) {
-  const entered = String(code || "").trim().toUpperCase();
+async function handleVerify(db, request, code, env) {
+  const rawCode = String(code || "").trim();
+  const splitAt = rawCode.lastIndexOf(".");
+  const entered = (splitAt > 0 ? rawCode.slice(0, splitAt) : rawCode).trim().toUpperCase();
+  const presentedSecret = splitAt > 0 ? rawCode.slice(splitAt + 1) : "";
   if (!entered) return fail("Please enter a product code.", 400, "missing_code");
 
   const verifyIp = request.headers.get("cf-connecting-ip") || "unknown";
   if (!(await rateLimit(db, `verify:${await sha256Hex(verifyIp)}`, 120, 60))) {
     return fail("Too many checks. Please try again in a minute.", 429, "rate_limited");
   }
-  const product = await db.prepare(`SELECT p.*, m.company_name FROM products p LEFT JOIN manufacturers m ON m.id = p.manufacturer_id WHERE UPPER(p.public_code) = ?`).bind(entered).first();
-  let tag = null;
-  if (!product) tag = await db.prepare(`SELECT * FROM product_tags WHERE UPPER(tag_uid) = ?`).bind(entered).first();
+  let tag = await db.prepare(`SELECT * FROM product_tags WHERE UPPER(tag_uid) = ?`).bind(entered).first();
+  const product = tag ? null : await db.prepare(`SELECT p.*, m.company_name FROM products p LEFT JOIN manufacturers m ON m.id = p.manufacturer_id WHERE UPPER(p.public_code) = ?`).bind(entered).first();
   let target = product;
   if (!target && tag) target = await db.prepare(`SELECT p.*, m.company_name FROM products p LEFT JOIN manufacturers m ON m.id = p.manufacturer_id WHERE p.id = ?`).bind(tag.product_id).first();
   let result = "not_found";
@@ -607,8 +607,9 @@ async function handleVerify(db, request, code) {
     if (status === "revoked") { result = "revoked"; visible = target; }
     else if (tag && tag.status === "revoked") { result = "revoked"; visible = status === "active" ? target : null; }
     else if (status === "active") {
-      const tagOk = Boolean(tag && tag.status === "active");
-      if (DEMO_MODE || tagOk || !tag) { result = "valid"; visible = target; }
+      const expectedHash = tag && presentedSecret ? await tagSecretDigest(env, presentedSecret) : "";
+      const tagOk = Boolean(tag && tag.status === "active" && expectedHash && timingSafeEqual(expectedHash, tag.secret_hash || ""));
+      if (tagOk) { result = "valid"; visible = target; }
       else { result = "not_verified"; visible = target; }
     }
     else { result = "not_found"; visible = null; }
@@ -767,13 +768,13 @@ async function route(request, env) {
     if (parts[3] === "dpp") return handleDpp(db, request, session, id);
     return handleProducts(db, request, session, id);
   }
-  if (path === "/api/tags") { const session = await currentSession(db, request, env); return handleTags(db, request, session, null, null); }
-  if (parts[1] === "tags" && parts[2]) { const session = await currentSession(db, request, env); return handleTags(db, request, session, decodeURIComponent(parts[2]), parts[3] || null); }
+  if (path === "/api/tags") { const session = await currentSession(db, request, env); return handleTags(db, request, session, null, null, env); }
+  if (parts[1] === "tags" && parts[2]) { const session = await currentSession(db, request, env); return handleTags(db, request, session, decodeURIComponent(parts[2]), parts[3] || null, env); }
   if (path === "/api/stats" || path === "/api/dashboard") { const session = await currentSession(db, request, env); return handleStats(db, session); }
   if (parts[1] === "admin") { const session = await currentSession(db, request, env); return handleAdmin(db, request, session, parts); }
-  if (path === "/api/verify") return handleVerify(db, request, url.searchParams.get("code") || url.searchParams.get("q"));
-  if (path.startsWith("/api/verify/")) return handleVerify(db, request, decodeURIComponent(path.slice("/api/verify/".length)));
-  if (path.startsWith("/p/")) return handleVerify(db, request, decodeURIComponent(path.slice(3)));
+  if (path === "/api/verify") return handleVerify(db, request, url.searchParams.get("code") || url.searchParams.get("q"), env);
+  if (path.startsWith("/api/verify/")) return handleVerify(db, request, decodeURIComponent(path.slice("/api/verify/".length)), env);
+  if (path.startsWith("/p/")) return handleVerify(db, request, decodeURIComponent(path.slice(3)), env);
   if (path === "/api/chat" && request.method === "POST") return handleChat(db, request, env);
   if (path === "/api/plans" && request.method === "GET") { const plans = PLAN_ORDER.map((k) => PLANS[k]); return json({ ok: true, plans, data: plans, currency: "eur", vat_included: false }); }
   if (path === "/api/admin/logout" && request.method === "POST") { return handleLogout(db, request); }
