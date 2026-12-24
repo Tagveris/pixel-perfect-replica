@@ -5,10 +5,15 @@ export type AuthUser = {
   email_verified?: boolean;
 };
 
+export type AuthManufacturer = {
+  company_name?: string;
+  status?: string;
+};
+
 export type AuthResponse = {
   ok: boolean;
   user?: AuthUser;
-  manufacturer?: Record<string, unknown> | null;
+  manufacturer?: AuthManufacturer | null;
   message?: string;
   error?: string;
   code?: string;
