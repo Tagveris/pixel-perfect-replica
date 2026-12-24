@@ -81,7 +81,7 @@ export function lookupDemoProduct(input: string): VerificationResult {
 export async function lookupProduct(input: string): Promise<VerificationResult> {
   const configured = import.meta.env["VITE_API_BASE_URL"]?.trim();
   if (!configured) throw new Error("Product verification API is not configured.");
-  const response = await fetch(`${configured.replace(/\\/+$/, "")}/api/verify?code=${encodeURIComponent(input.trim())}`, { headers: { Accept: "application/json" }, cache: "no-store" });
+  const response = await fetch(`${configured.replace(/\/+$/, "")}/api/verify?code=${encodeURIComponent(input.trim())}`, { headers: { Accept: "application/json" }, cache: "no-store" });
   const payload = await response.json() as { ok?: boolean; result?: string; product?: { id: string; public_code: string; name: string; manufacturer?: string; country?: string; category?: string; batch_number?: string; manufactured_on?: string; description?: string; tag_type?: string }; message?: string; error?: string };
   if (!response.ok || !payload.ok) throw new Error(payload.message || payload.error || "Verification service is unavailable.");
   const p = payload.product;
