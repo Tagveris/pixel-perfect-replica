@@ -7,7 +7,7 @@ import { getCurrentSession, logout } from "@/lib/auth-api";
 import { toast } from "sonner";
 export const Route=createFileRoute("/dashboard")({
  head:()=>noindexHead("Manufacturer Dashboard — TAGVERIS","Manage registered products, NFC/QR tags and verification history."),
- beforeLoad:async()=>{const session=await getCurrentSession();if(!session.authenticated||!session.user)throw redirect({to:"/login"});return {session}},
+ beforeLoad:async()=>{const session=await getCurrentSession();if(!session.authenticated||!session.user)throw redirect({to:"/login"});return {session:{user:session.user,manufacturer:session.manufacturer??null}}},
  component:DashboardLayout
 });
 const NAV:AppNavItem[]=[
