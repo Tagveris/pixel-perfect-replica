@@ -28,7 +28,7 @@ function RegisterPage() {
     if(!agreed){toast.error("Please accept the terms to continue.");return;}
     setBusy(true);
     try {
-      await registerManufacturer({email,password,company_name:company,country,website,vat_number:vat,estimated_annual_volume:volume?Number(volume):undefined,contact_first_name:first,contact_last_name:last});
+      await registerManufacturer({email,password,company_name:company,country,website,vat_number:vat,...(volume ? {estimated_annual_volume:Number(volume)} : {}),contact_first_name:first,contact_last_name:last});
       toast.success("Account created. Your company is awaiting approval.");
       window.location.assign("/dashboard");
     } catch(error) { toast.error(error instanceof Error?error.message:"Registration failed."); }
