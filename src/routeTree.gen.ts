@@ -253,6 +253,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/admin-login'
     | '/login'
     | '/manufacturers'
     | '/register'
@@ -274,6 +275,7 @@ export interface FileRouteTypes {
     | '/dashboard/products'
   id:
     | '__root__'
+    | '/admin-login'
     | '/'
     | '/admin'
     | '/dashboard'
