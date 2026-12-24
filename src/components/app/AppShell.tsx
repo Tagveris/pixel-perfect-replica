@@ -24,7 +24,7 @@ function SidebarContent({
   nav,
   onNavigate,
   onSignOut,
-}: Omit<AppShellProps, "children" | "notice"> & { onNavigate?: () => void }) {
+}: Omit<AppShellProps, "children" | "notice" | "onSignOut"> & { onNavigate?: () => void; onSignOut?: (() => void) | undefined }) {
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="px-5 py-5">
