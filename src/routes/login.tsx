@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import { AuthShell } from "@/components/site/AuthShell";
-import { DemoNotice } from "@/components/site/PageHero";
+import { loginWithPassword } from "@/lib/auth-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,11 +27,17 @@ function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  function onSubmit(e: FormEvent) {
+  const [busy, setBusy] = useState(false);
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    toast.info("Sign-in isn't available yet", {
-      description: "Manufacturer accounts open at launch. You can explore the dashboard preview meanwhile.",
-    });
+    setBusy(true);
+    try {
+      await loginWithPassword(email, password);
+      toast.success("Signed in successfully.");
+      window.location.assign("/dashboard");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to sign in.");
+    } finally { setBusy(false); }
   }
 
   return (
@@ -64,15 +70,10 @@ function LoginPage() {
           </div>
           <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="h-11" />
         </div>
-        <Button type="submit" size="xl" className="w-full">Log in</Button>
+        <Button type="submit" size="xl" className="w-full" disabled={busy}>{busy ? "Signing in…" : "Log in"}</Button>
       </form>
 
-      <DemoNotice className="mt-8">
-        Accounts are not connected yet — no sign-in takes place.{" "}
-        <Link to="/dashboard" className="font-medium underline underline-offset-2">Open the dashboard preview</Link>{" "}
-        or the{" "}
-        <Link to="/admin" className="font-medium underline underline-offset-2">admin preview</Link>.
-      </DemoNotice>
+
     </AuthShell>
   );
 }

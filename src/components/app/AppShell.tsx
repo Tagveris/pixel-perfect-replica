@@ -13,6 +13,8 @@ type AppShellProps = {
   account: { name: string; detail: string };
   nav: AppNavItem[];
   notice: ReactNode;
+  onSignOut?: () => void;
+  live?: boolean;
   children: ReactNode;
 };
 
@@ -21,7 +23,8 @@ function SidebarContent({
   account,
   nav,
   onNavigate,
-}: Omit<AppShellProps, "children" | "notice"> & { onNavigate?: () => void }) {
+  onSignOut,
+}: Omit<AppShellProps, "children" | "notice" | "onSignOut"> & { onNavigate?: () => void; onSignOut?: (() => void) | undefined }) {
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="px-5 py-5">
@@ -49,6 +52,7 @@ function SidebarContent({
       <div className="m-3 rounded-xl border border-sidebar-border bg-sidebar-accent/60 p-4">
         <p className="text-sm font-semibold text-sidebar-accent-foreground">{account.name}</p>
         <p className="text-xs text-sidebar-foreground/60">{account.detail}</p>
+        {onSignOut && <button type="button" onClick={onSignOut} className="mt-3 block text-xs font-medium text-sidebar-primary hover:underline">Sign out</button>}
         <Link to="/" className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-sidebar-primary hover:underline">
           Back to website <ExternalLink className="h-3 w-3" />
         </Link>
@@ -58,12 +62,12 @@ function SidebarContent({
 }
 
 /** Shared layout for the manufacturer and admin dashboards. */
-export function AppShell({ area, account, nav, notice, children }: AppShellProps) {
+export function AppShell({ area, account, nav, notice, onSignOut, live = false, children }: AppShellProps) {
   const [open, setOpen] = useState(false);
   return (
     <div className="min-h-screen bg-surface lg:grid lg:grid-cols-[260px_1fr]">
       <aside className="sticky top-0 hidden h-screen lg:block">
-        <SidebarContent area={area} account={account} nav={nav} />
+        <SidebarContent area={area} account={account} nav={nav} onSignOut={onSignOut} />
       </aside>
 
       <div className="flex min-w-0 flex-col">
@@ -76,7 +80,7 @@ export function AppShell({ area, account, nav, notice, children }: AppShellProps
             </SheetTrigger>
             <SheetContent side="left" className="w-[280px] border-0 p-0">
               <SheetTitle className="sr-only">{area} navigation</SheetTitle>
-              <SidebarContent area={area} account={account} nav={nav} onNavigate={() => setOpen(false)} />
+              <SidebarContent area={area} account={account} nav={nav} onNavigate={() => setOpen(false)} onSignOut={onSignOut} />
             </SheetContent>
           </Sheet>
           <LogoSymbol className="h-7 w-7" />
@@ -84,9 +88,7 @@ export function AppShell({ area, account, nav, notice, children }: AppShellProps
         </div>
 
         <div className="border-b border-dashed border-warning/50 bg-warning-soft px-4 py-2 text-center text-xs text-foreground md:px-8">
-          <span className="mr-2 rounded bg-warning px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-primary-foreground">
-            Demo data
-          </span>
+          {!live && <span className="mr-2 rounded bg-warning px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-primary-foreground">Demo data</span>}
           {notice}
         </div>
 
