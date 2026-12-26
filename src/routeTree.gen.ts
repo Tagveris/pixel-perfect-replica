@@ -173,8 +173,6 @@ export interface FileRoutesByFullPath {
   '/admin/products': typeof AdminProductsRoute
   '/admin/tags': typeof AdminTagsRoute
   '/admin/appearance': typeof AdminAppearanceRoute
-  '/admin/appearance': typeof AdminAppearanceRoute
-  '/admin/appearance': typeof AdminAppearanceRoute
   '/dashboard/scans': typeof DashboardScansRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/tags': typeof DashboardTagsRoute
