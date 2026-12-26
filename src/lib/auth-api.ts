@@ -167,3 +167,21 @@ export async function adminSetManufacturerStatus(id: string, status: "pending" |
     body: JSON.stringify({ status }),
   });
 }
+
+
+export type BrandSettings = { logo_url: string | null; logo_width: number; logo_height: number; primary_color: string; accent_color: string };
+export async function getBrandSettings(): Promise<BrandSettings> {
+  const result = await request<{ settings: BrandSettings }>("/api/public/brand-settings");
+  return result.settings;
+}
+export async function saveBrandSettings(input: { primary_color: string; accent_color: string; logo_width: number; logo_height: number }): Promise<BrandSettings> {
+  const result = await request<{ settings: BrandSettings }>("/api/admin/appearance", { method: "PUT", body: JSON.stringify(input) });
+  return result.settings;
+}
+export async function uploadBrandLogo(file: File): Promise<BrandSettings> {
+  const form = new FormData(); form.append("logo", file);
+  const response = await fetch(`${apiBaseUrl()}/api/admin/appearance/logo`, { method: "POST", credentials: "include", body: form, headers: { Accept: "application/json" } });
+  const payload = await response.json().catch(() => null) as { ok?: boolean; settings?: BrandSettings; message?: string; error?: string } | null;
+  if (!response.ok || !payload?.ok || !payload.settings) throw new Error(payload?.message || payload?.error || "Could not upload the logo.");
+  return payload.settings;
+}
