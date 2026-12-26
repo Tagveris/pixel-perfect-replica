@@ -25,6 +25,7 @@ import { Route as AdminAuditRouteImport } from './routes/admin.audit'
 import { Route as AdminManufacturersRouteImport } from './routes/admin.manufacturers'
 import { Route as AdminProductsRouteImport } from './routes/admin.products'
 import { Route as AdminTagsRouteImport } from './routes/admin.tags'
+import { Route as AdminAppearanceRouteImport } from './routes/admin.appearance'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
 import { Route as DashboardScansRouteImport } from './routes/dashboard.scans'
 import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
@@ -113,6 +114,11 @@ const AdminTagsRoute = AdminTagsRouteImport.update({
   path: '/tags',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAppearanceRoute = AdminAppearanceRouteImport.update({
+  id: '/appearance',
+  path: '/appearance',
+  getParentRoute: () => AdminRoute,
+} as any)
 const DashboardIndexRoute = DashboardIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -166,6 +172,9 @@ export interface FileRoutesByFullPath {
   '/admin/manufacturers': typeof AdminManufacturersRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/tags': typeof AdminTagsRoute
+  '/admin/appearance': typeof AdminAppearanceRoute
+  '/admin/appearance': typeof AdminAppearanceRoute
+  '/admin/appearance': typeof AdminAppearanceRoute
   '/dashboard/scans': typeof DashboardScansRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/tags': typeof DashboardTagsRoute
@@ -242,6 +251,9 @@ export interface FileRouteTypes {
     | '/admin/manufacturers'
     | '/admin/products'
     | '/admin/tags'
+    | '/admin/appearance'
+    | '/admin/appearance'
+    | '/admin/appearance'
     | '/dashboard/scans'
     | '/dashboard/settings'
     | '/dashboard/tags'
@@ -485,6 +497,7 @@ interface AdminRouteChildren {
   AdminManufacturersRoute: typeof AdminManufacturersRoute
   AdminProductsRoute: typeof AdminProductsRoute
   AdminTagsRoute: typeof AdminTagsRoute
+  AdminAppearanceRoute: typeof AdminAppearanceRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
@@ -494,6 +507,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminManufacturersRoute: AdminManufacturersRoute,
   AdminProductsRoute: AdminProductsRoute,
   AdminTagsRoute: AdminTagsRoute,
+  AdminAppearanceRoute: AdminAppearanceRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 
