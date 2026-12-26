@@ -196,6 +196,7 @@ export interface FileRoutesByTo {
   '/admin/manufacturers': typeof AdminManufacturersRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/tags': typeof AdminTagsRoute
+  '/admin/appearance': typeof AdminAppearanceRoute
   '/dashboard/scans': typeof DashboardScansRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/tags': typeof DashboardTagsRoute
@@ -250,8 +251,6 @@ export interface FileRouteTypes {
     | '/admin/products'
     | '/admin/tags'
     | '/admin/appearance'
-    | '/admin/appearance'
-    | '/admin/appearance'
     | '/dashboard/scans'
     | '/dashboard/settings'
     | '/dashboard/tags'
@@ -275,6 +274,7 @@ export interface FileRouteTypes {
     | '/admin/manufacturers'
     | '/admin/products'
     | '/admin/tags'
+    | '/admin/appearance'
     | '/dashboard/scans'
     | '/dashboard/settings'
     | '/dashboard/tags'
@@ -435,6 +435,13 @@ declare module '@tanstack/react-router' {
       path: '/tags'
       fullPath: '/admin/tags'
       preLoaderRoute: typeof AdminTagsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/appearance': {
+      id: '/admin/appearance'
+      path: '/appearance'
+      fullPath: '/admin/appearance'
+      preLoaderRoute: typeof AdminAppearanceRouteImport
       parentRoute: typeof AdminRoute
     }
     '/dashboard/': {
