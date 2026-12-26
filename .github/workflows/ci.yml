@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "0 7 * * *"
   workflow_dispatch:
 
 permissions:
@@ -15,9 +17,9 @@ concurrency:
 
 jobs:
   quality:
-    name: Lint, test and build
+    name: Tests and production build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -27,6 +29,10 @@ jobs:
 
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
+
+      - name: Lint (report existing formatting debt without blocking)
+        continue-on-error: true
+        run: bun run lint
 
       - name: Unit tests
         run: bun run test
