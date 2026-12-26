@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import { ExternalLink, Menu } from "lucide-react";
 
-import { BRAND_WORDMARK_URL, LogoSymbol } from "@/components/site/Logo";
+import { Logo } from "@/components/site/Logo";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 export type AppNavItem = { to: string; label: string; icon: LucideIcon; exact?: boolean };
@@ -28,9 +28,8 @@ function SidebarContent({
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="px-5 py-5">
-        <Link to="/" className="inline-flex items-center gap-2.5 rounded-lg bg-background px-2.5 py-1.5" onClick={onNavigate}>
-          <LogoSymbol className="h-6 w-6" />
-          <img src={BRAND_WORDMARK_URL} alt="TAGVERIS" className="h-3 w-auto" />
+        <Link to="/" className="inline-flex items-center rounded-lg bg-background px-2.5 py-1.5" onClick={onNavigate}>
+          <Logo size="sm" linked={false} />
         </Link>
       </div>
       <p className="eyebrow px-6 pb-2 pt-3 text-sidebar-foreground/50">{area}</p>
@@ -83,7 +82,7 @@ export function AppShell({ area, account, nav, notice, onSignOut, live = false, 
               <SidebarContent area={area} account={account} nav={nav} onNavigate={() => setOpen(false)} onSignOut={onSignOut} />
             </SheetContent>
           </Sheet>
-          <LogoSymbol className="h-7 w-7" />
+          <Logo size="sm" linked={false} />
           <span className="font-display text-sm font-semibold">{area}</span>
         </div>
 
