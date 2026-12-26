@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import { CartProvider } from "@/lib/cart";
+import { getBrandSettings } from "@/lib/auth-api";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
@@ -135,6 +136,19 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => {
+    let active = true;
+    getBrandSettings().then((settings) => {
+      if (!active) return;
+      const root = document.documentElement;
+      root.style.setProperty("--navy", settings.primary_color);
+      root.style.setProperty("--teal", settings.accent_color);
+      root.style.setProperty("--teal-strong", settings.accent_color);
+      root.style.setProperty("--ring", settings.accent_color);
+      root.style.setProperty("--sidebar-primary", settings.accent_color);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
