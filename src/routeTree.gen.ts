@@ -223,6 +223,7 @@ export interface FileRoutesById {
   '/admin/manufacturers': typeof AdminManufacturersRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/tags': typeof AdminTagsRoute
+  '/admin/appearance': typeof AdminAppearanceRoute
   '/dashboard/scans': typeof DashboardScansRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/tags': typeof DashboardTagsRoute
@@ -300,6 +301,7 @@ export interface FileRouteTypes {
     | '/admin/manufacturers'
     | '/admin/products'
     | '/admin/tags'
+    | '/admin/appearance'
     | '/dashboard/scans'
     | '/dashboard/settings'
     | '/dashboard/tags'
